@@ -87,6 +87,13 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:p
 .pad.right{box-shadow:0 0 0 4px #fff,0 0 24px var(--gold)}
 .pad.wrong{opacity:.35}
 .seg.two{grid-template-columns:1fr 1fr}
+.say .you{margin-left:auto;display:flex;align-items:baseline;gap:6px;padding-left:12px;border-left:2px solid var(--line)}
+.say .yv{font-size:34px;min-width:1.2em;text-align:center;color:var(--mute)}.say .yv.ok{color:var(--teal)}.say .yv.bad{color:var(--pink)}
+.tune{display:flex;align-items:center;gap:12px;margin-top:10px}.tune .btn{flex:none;padding:0 18px;min-height:46px;font-size:15px}.tune .note{margin:0}
+.tuner{position:absolute;inset:0;z-index:6;background:#140f2ef2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:40px 28px;text-align:center}
+.tuner .tk{font-size:96px;line-height:1;color:var(--gold)}.tuner .tr{font-size:22px;font-weight:800}
+.tbar{width:100%;max-width:280px;height:14px;border-radius:7px;background:var(--deep);overflow:hidden}.tbar i{display:block;height:100%;width:0;background:var(--teal)}
+.tuner .btn{flex:none;min-width:160px}
 .vbox{padding:0 16px calc(var(--sab) + 10px);display:grid;gap:10px}
 .vbox{gap:8px}
 .say{display:flex;align-items:baseline;justify-content:center;gap:12px;min-height:54px;background:var(--deep);border-radius:18px;padding:4px 12px}
@@ -162,6 +169,14 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:p
      <button data-c="voice" aria-pressed="true">Say it (mic)</button>
      <button data-c="tap" aria-pressed="false">Tap pads</button>
     </div>
+    <div class="vopts" id="vopts">
+     <p class="note" style="margin:10px 0 6px">The character jumps when you say:</p>
+     <div class="seg two" id="chkseg" role="group" aria-label="Check">
+      <button data-k="vowel" aria-pressed="true">The right sound</button>
+      <button data-k="loud" aria-pressed="false">Anything loud</button>
+     </div>
+     <div class="tune"><button class="btn" id="tune">Tune to my voice</button><span class="note" id="tuneSt"></span></div>
+    </div>
     <p class="note" id="micnote" style="margin-top:8px">Say each syllable out loud on its beat. Headphones help, so the music isn't heard as your voice.</p>
     <div class="opts"><label class="chk"><input type="checkbox" id="oVo" checked> Voice</label></div>
     <p class="note" id="vnote"></p>
@@ -185,7 +200,7 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:p
    <div class="q"><div class="phase" id="phase"></div><div class="word" id="word" lang="ja"></div><div class="ro" id="wro"></div><div class="gl" id="gl"></div></div>
    <div class="pads" id="pads"></div>
    <div class="vbox" id="vbox" hidden>
-    <div class="say"><span class="lab">Say</span><span class="sk px" id="sayK" lang="ja"></span><span class="sr" id="sayR"></span></div>
+    <div class="say"><span class="lab">Say</span><span class="sk px" id="sayK" lang="ja"></span><span class="sr" id="sayR"></span><span class="you"><span class="lab">You</span><span class="yv px" id="youV" lang="ja">–</span></span></div>
     <div class="vpanel">
      <div class="vhead"><span>Your voice</span><span id="db">–</span></div>
      <canvas id="vtl" aria-label="Voice timeline"></canvas>
@@ -201,6 +216,14 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:p
    <div class="foot" id="resFoot"></div>
   </section>
 
+  <div class="tuner" id="tuner" hidden>
+   <p class="note">Tune to my voice</p>
+   <div class="tk px" id="tK" lang="ja"></div>
+   <div class="tr" id="tR"></div>
+   <div class="tbar"><i id="tP"></i></div>
+   <p class="note" id="tMsg"></p>
+   <button class="btn" id="tCancel">Cancel</button>
+  </div>
   <div class="homebar"></div>
  </div></div></div>
  <p class="caption">iPhone 17 preview, 402 × 874 points. Open this link on your iPhone to play full screen.</p>
@@ -319,7 +342,7 @@ function renderStages(){$('#stages').innerHTML=SETS.map((s,i)=>{const b=best['se
 $('#stages').addEventListener('click',e=>{const b=e.target.closest('.stage');if(!b)return;stageI=+b.dataset.i;renderStages()});
 document.querySelectorAll('#tagseg button').forEach(b=>b.onclick=()=>{tagMode=b.dataset.t;document.querySelectorAll('#tagseg button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
 let ctlMode='voice';
-document.querySelectorAll('#ctlseg button').forEach(b=>b.onclick=()=>{ctlMode=b.dataset.c;document.querySelectorAll('#ctlseg button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#micnote').hidden=ctlMode!=='voice'});
+document.querySelectorAll('#ctlseg button').forEach(b=>b.onclick=()=>{ctlMode=b.dataset.c;document.querySelectorAll('#ctlseg button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#micnote').hidden=ctlMode!=='voice';$('#vopts').hidden=ctlMode!=='voice'});
 $('#oVo').onchange=e=>voiceOn=e.target.checked;
 
 /* ---------- game ---------- */
@@ -329,7 +352,7 @@ function build(set){
   let beat=4;const words=[],notes=[],listen={};
   list.forEach(([kana,gloss],wi)=>{const ms=morae(kana),bars=Math.ceil(ms.length/4),w={kana,gloss,ms,bars,ls:beat,rs:beat+bars*4,pads:[],notes:[],spoken:false,hits:0};
     for(let b=0;b<bars;b++)w.pads.push(padSet([...new Set(ms.slice(b*4,b*4+4))]));
-    ms.forEach((k,i)=>{listen[w.ls+i]={wi,i};const n={k,w,wi,bar:Math.floor(i/4),i,beat:w.rs+i,res:null,t:0};w.notes.push(n);notes.push(n)});
+    ms.forEach((k,i)=>{listen[w.ls+i]={wi,i};const n={k,w,wi,bar:Math.floor(i/4),i,beat:w.rs+i,res:null,t:0,ev:expV(ms,i),score:0,heard:{},firstT:null};w.notes.push(n);notes.push(n)});
     w.icon=iconFor(kana,gloss,stageI);w.end=w.rs+bars*4;beat=w.end;words.push(w)});
   return{words,notes,listen,endBeat:beat+2}}
 const bt=b=>G.t0+b*beatDur;
@@ -347,6 +370,43 @@ function sayMora(L){const w=G.words[L.wi],h=toH(w.ms[L.i]);if(h==='っ')return;
   if(h==='ー'){const p=mr(w.ms[L.i-1]||'');sayQuick(VOW[p.slice(-1)]||'あ');return}sayQuick(w.ms[L.i])}
 /* ---------- voice input ---------- */
 let sens=1;$('#sens').oninput=e=>{sens=+e.target.value};
+/* ---------- vowel detection ---------- */
+const VC={m:{a:[750,1250],i:[300,2200],u:[350,1300],e:[480,1900],o:[480,850]},f:{a:[900,1500],i:[350,2800],u:[400,1600],e:[550,2300],o:[550,1000]}};
+function analyze(buf,sr){const ds=Math.max(1,Math.round(sr/16000)),fs=sr/ds,N=Math.floor(buf.length/ds);
+  const x=new Float64Array(N);for(let i=0;i<N;i++){let s=0;for(let j=0;j<ds;j++)s+=buf[i*ds+j];x[i]=s/ds}
+  let z=0;for(let i=1;i<buf.length;i++)if((buf[i]>=0)!==(buf[i-1]>=0))z++;const zcr=z/buf.length*sr/2;
+  for(let i=N-1;i>0;i--)x[i]-=.94*x[i-1];for(let i=0;i<N;i++)x[i]*=.54-.46*Math.cos(2*Math.PI*i/(N-1));
+  const p=14,r=new Float64Array(p+1);for(let k=0;k<=p;k++){let s=0;for(let i=k;i<N;i++)s+=x[i]*x[i-k];r[k]=s}
+  if(r[0]<=1e-12)return{zcr};r[0]*=1.0001;
+  let a=new Float64Array(p+1);a[0]=1;let e=r[0];
+  for(let i=1;i<=p;i++){let acc=r[i];for(let j=1;j<i;j++)acc+=a[j]*r[i-j];const k=-acc/e,t=a.slice();for(let j=1;j<i;j++)a[j]=t[j]+k*t[i-j];a[i]=k;e*=1-k*k;if(e<=0)return{zcr}}
+  const M=256,fmax=4000,env=new Float64Array(M);
+  for(let m=0;m<M;m++){const w=2*Math.PI*(m+.5)/M*fmax/fs;let re=0,im=0;for(let j=0;j<=p;j++){re+=a[j]*Math.cos(w*j);im-=a[j]*Math.sin(w*j)}env[m]=1/(re*re+im*im)}
+  const pk=[];for(let m=1;m<M-1;m++)if(env[m]>env[m-1]&&env[m]>=env[m+1])pk.push((m+.5)/M*fmax);
+  const at=f=>env[Math.min(M-1,Math.floor(f/fmax*M))];const f1=pk.find(f=>f>=220&&f<=1150);if(!f1)return{zcr};let f2=pk.find(f=>f>f1+200&&f<=3400);if(f2&&f2>1700&&10*Math.log10(at(f2)/at(f1))<-20)f2=undefined;return{f1,f2,zcr}}
+function vowelOf(f1,f2,cal){const sets=cal?[cal]:[VC.m,VC.f];let best=null,bd=1e9;
+  for(const s of sets)for(const v in s){const[c1,c2]=s[v];let d;if(f2)d=.6*(Math.log(f1/c1))**2+1.4*(Math.log(f2/c2))**2;else{if(v==='i'||v==='e')continue;d=(Math.log(f1/c1))**2*1.5+.05}if(d<bd){bd=d;best=v}}return best}
+
+
+let chk='vowel',cal=null;try{cal=JSON.parse(localStorage.getItem('yenbeat-cal')||'null')}catch(e){cal=null}
+const VK={a:'あ',i:'い',u:'う',e:'え',o:'お',s:'s',n:'ん'};
+function expV(ms,i){const h=toH(ms[i]);if(h==='っ')return'rest';if(h==='ー')return i?expV(ms,i-1):'a';const r=mr(ms[i]);if(r==='n')return'n';return r.slice(-1)}
+function frameVowel(){const A=analyze(mic.buf,ac.sampleRate);if(A.f1)return{v:vowelOf(A.f1,A.f2,cal),f1:A.f1,f2:A.f2};if(A.zcr>3000)return{v:'s'};return{v:null}}
+document.querySelectorAll('#chkseg button').forEach(b=>b.onclick=()=>{chk=b.dataset.k;document.querySelectorAll('#chkseg button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+function tuneLabel(){$('#tuneSt').textContent=cal?'Tuned to your voice ✓':'Not tuned yet. Helps a lot.'}
+const TV=['a','i','u','e','o'];let T=null;
+function tunerTick(){if(!T||!mic)return;const r=micLevel(),el=performance.now()-T.t0;
+  if(T.step<0){T.q.push(r);$('#tP').style.width=Math.min(100,el/900*100)+'%';if(el>900){const q=[...T.q].sort((x,y)=>x-y);T.thr=Math.max(.012,q[Math.floor(q.length/2)]*3);T.step=0;T.t0=performance.now();T.got=[];showTune()}return}
+  if(r>T.thr){const A=analyze(mic.buf,ac.sampleRate);if(A.f1&&A.f2)T.got.push([A.f1,A.f2])}
+  $('#tP').style.width=Math.min(100,T.got.length/45*100)+'%';
+  if(T.got.length>=45||el>6000){if(T.got.length<12){$('#tMsg').textContent='I could not hear that clearly. Say it a little louder and hold it.';T.t0=performance.now();T.got=[];return}
+    const md=k=>{const a=T.got.map(g=>g[k]).sort((x,y)=>x-y);return Math.round(a[Math.floor(a.length/2)])};T.res[TV[T.step]]=[md(0),md(1)];T.step++;T.t0=performance.now();T.got=[];
+    if(T.step>=TV.length){cal=T.res;try{localStorage.setItem('yenbeat-cal',JSON.stringify(cal))}catch(e){}clearInterval(T.iv);T=null;$('#tuner').hidden=true;tuneLabel();return}
+    showTune()}}
+function showTune(){const v=TV[T.step];$('#tK').textContent=VK[v];$('#tR').textContent=`Say "${v}" and hold it`;$('#tMsg').textContent=`Sound ${T.step+1} of 5. Use your normal speaking voice.`;$('#tP').style.width='0'}
+$('#tune').onclick=()=>getMic(()=>{$('#tuner').hidden=false;$('#tK').textContent='…';$('#tR').textContent='Stay quiet for a moment';$('#tMsg').textContent='Measuring the room noise.';T={step:-1,t0:performance.now(),q:[],res:{},got:[]};T.iv=setInterval(tunerTick,10)});
+$('#tCancel').onclick=()=>{if(T){clearInterval(T.iv);T=null}$('#tuner').hidden=true};
+tuneLabel();
 const MICLAT=.07,SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let mic=null,rec=null,recSess=0;
 const ACC={やきとり:['焼き鳥','焼鳥'],たこやき:['たこ焼き','たこ焼','蛸焼き'],すし:['寿司','鮨','鮓'],おにぎり:['お握り','御握り'],ぎょうざ:['餃子','ぎょーざ'],てんぷら:['天ぷら','天麩羅','天婦羅'],からあげ:['唐揚げ','から揚げ','唐揚'],いくら:['幾ら'],これ:['此れ'],ください:['下さい'],おかいけい:['お会計','御会計'],ふくろ:['袋'],すみません:['済みません','すいません'],ラーメン:['らあめん']};
@@ -366,23 +426,26 @@ function micTick(){if(!G||G.ended||!mic||!G.voice)return;const t=now()-MICLAT,r=
   const b=(t-G.t0)/beatDur;
   if(b>.3&&b<3.8){G.cal.push(r);const c=[...G.cal].sort((x,y)=>x-y)[Math.floor(G.cal.length/2)];mic.base=Math.max(.012,c*3)}
   mic.thr=mic.base*sens;
+  mic.fv=r>mic.thr?frameVowel():{v:null};
   if(G.cur>=G.N)return;const n=G.notes[G.cur],d=t-bt(n.beat);
   if(toH(n.k)==='っ'){if(d>=0)resolve(G.cur,'rest',-1);return}
   if(d<-G.WIN)return;
-  const voiced=r>mic.thr;if(voiced)n.voiced=true;
-  let mn=r;for(const h of mic.hist)if(h[0]>t-.15&&h[1]<mn)mn=h[1];
-  if(voiced&&r>mn*1.8){resolve(G.cur,Math.abs(d)<=.12?'perfect':'good',-1);return}
-  if(d>.12&&n.voiced)resolve(G.cur,'good',-1)}
+  const voiced=r>mic.thr;if(!voiced)return;n.voiced=true;
+  const fv=mic.fv,ev=n.ev;let sc=0;
+  if(chk==='loud'||ev==='n')sc=1;else if(fv.v===ev)sc=1;else if(fv.v==='s'&&(ev==='i'||ev==='u'))sc=.5;
+  if(fv.v&&fv.v!=='s')n.heard[fv.v]=(n.heard[fv.v]||0)+1;
+  if(sc>0&&n.firstT==null)n.firstT=t;n.score+=sc;
+  if(n.score>=(chk==='loud'?1:3))resolve(G.cur,Math.abs(n.firstT-bt(n.beat))<=.15?'perfect':'good',-1)}
 setInterval(micTick,10);
 function startClick(){
   if(ctlMode!=='voice'){start();return}
-  initAudio();if(ac.resume)ac.resume();primeTTS();startRec();
-  const go=()=>start();
-  if(mic){go();return}
+  primeTTS();startRec();getMic(start)}
+function getMic(cb){initAudio();if(ac.resume)ac.resume();
+  if(mic){cb();return}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){micFail();return}
-  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).then(st=>{
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:true}}).then(st=>{
     const src=ac.createMediaStreamSource(st),an=ac.createAnalyser();an.fftSize=1024;src.connect(an);
-    mic={st,an,buf:new Float32Array(1024),hist:[],long:[],thr:.03,base:.03,r:0,pk:0,pkT:0};go()}).catch(micFail)}
+    mic={st,an,buf:new Float32Array(1024),hist:[],long:[],thr:.03,base:.03,r:0,pk:0,pkT:0,fv:{v:null}};cb()}).catch(micFail)}
 function micFail(){stopRec();const n=$('#micnote');n.textContent="The microphone isn't available here. Inside the Claude preview it's always blocked, so open the game file from its own web address (https) to use voice. You can still play with Tap pads.";n.style.color='var(--pink)'}
 function primeTTS(){try{if(jaVoice){const u=new SpeechSynthesisUtterance('あ');u.volume=0;u.voice=jaVoice;speechSynthesis.speak(u)}}catch(e){}}
 function start(){initAudio();if(ac.resume)ac.resume();primeTTS();const set=SETS[stageI];beatDur=60/set.bpm;makeLead(stageI+3);
@@ -408,9 +471,9 @@ function renderPads(){const n=G.notes[Math.min(G.cur,G.N-1)],key=n.wi+'-'+n.bar;
 function flash(i,c,ms){const b=$('#pads').children[i];if(!b)return;b.classList.add(c);setTimeout(()=>b.classList.remove(c),ms)}
 function float(text,col){G.fx.push({text,col,t:now()})}
 function burst(){for(let i=0;i<10;i++)G.parts.push({x:HITX,y:GROUND-30,vx:(Math.random()-.3)*140,vy:-Math.random()*170-50,t:now()})}
-function resolve(k,r,lane){const n=G.notes[k];n.res=r;n.t=now();G.cur=k+1;
+function resolve(k,r,lane,why){const n=G.notes[k];n.res=r;n.t=now();G.cur=k+1;
   if(r==='rest'){n.w.hits++;G.good++;n.res='good';}else
-  if(r==='miss'){G.miss++;G.combo=0;G.missT=now();sfxMiss();float('MISS','#f08fb5');const ci=G.pads.indexOf(n.k);if(ci>=0)flash(ci,'right',260);if(lane>=0)flash(lane,'bad',200)}
+  if(r==='miss'){G.miss++;G.combo=0;G.missT=now();sfxMiss();float(why||'MISS','#f08fb5');const ci=G.pads.indexOf(n.k);if(ci>=0)flash(ci,'right',260);if(lane>=0)flash(lane,'bad',200)}
   else{r==='perfect'?G.per++:G.good++;n.w.hits++;G.combo++;G.maxCombo=Math.max(G.maxCombo,G.combo);G.score+=(r==='perfect'?100:60)+Math.min(G.combo,30)*5;G.jumpT=now();sfxCoin();float(r==='perfect'?'PERFECT':'GOOD','#f4c95d');burst();flash(lane,'ok',150)}
   if(n.i===n.w.ms.length-1){const w=n.w;setTimeout(()=>{if(G&&!G.ended)float(`${w.kana}  ${w.hits}/${w.ms.length}`,w.hits===w.ms.length?'#4fc1c6':'#f6efe2')},120)}}
 function press(lane){if(!G||G.ended)return;const pb=$('#pads').children[lane];if(pb){pb.classList.add('down');setTimeout(()=>pb.classList.remove('down'),90)}
@@ -430,7 +493,9 @@ function tick(){if(!G||G.ended)return;
   while(G.nextStep<ac.currentTime+.15&&G.nextStep<G.endT){playStep(G.step,G.nextStep);
     if(G.step%2===0){const L=G.listen[G.step/2];if(L)tone('square',mf(72+BLIP[L.i%8]),G.nextStep,beatDur*.3,voiceOn&&jaVoice?.03:.07)}
     G.step++;G.nextStep+=beatDur/2}
-  while(G.cur<G.N&&now()-bt(G.notes[G.cur].beat)>G.MW){if(G.voice&&toH(G.notes[G.cur].k)==='っ')resolve(G.cur,'rest',-1);else resolve(G.cur,'miss',-1)}
+  while(G.cur<G.N&&now()-bt(G.notes[G.cur].beat)>G.MW){const n=G.notes[G.cur];if(G.voice&&n.ev==='rest')resolve(G.cur,'rest',-1);
+    else if(G.voice){let top=null,c=0;for(const v in n.heard)if(n.heard[v]>c){c=n.heard[v];top=v}resolve(G.cur,'miss',-1,!n.voiced?'TOO QUIET':top&&top!==n.ev?'HEARD '+VK[top]:'NOT CLEAR')}
+    else resolve(G.cur,'miss',-1)}
   if(G.voice){const bb=bnow();for(const w of G.words)if(!w.checked&&bb>w.end+1.5){w.checked=true;const txt=Object.values(G.rr).filter(r=>r.t>=bt(w.rs-.5)&&r.t<=bt(w.end+1.5)).map(r=>r.text).join(' ');w.heard=txt;
       if(!G.recDead||txt){w.ok=said(w,txt);const h=$('#heard'),ht=$('#htxt');if(w.ok){G.score+=200;float('✓ '+w.kana+' +200','#4fc1c6');h.className='heard ok';ht.textContent='✓ '+w.kana}else{h.className='heard';ht.textContent=txt?txt+' (not quite '+w.kana+')':'nothing for '+w.kana}}}
     const n=G.notes[Math.min(G.cur,G.N-1)];$('#sayK').textContent=n.k;$('#sayR').textContent=mr(n.k).replace(/[()]/g,'')}
@@ -505,7 +570,7 @@ function draw(){requestAnimationFrame(draw);if(!cv.width)return;const s=cv.width
   const jd=t-G.jumpT,md=t-G.missT;let y=GROUND-42,x=RUNX,tint=null;
   if(jd<.32)y-=Math.sin(jd/.32*Math.PI)*34;if(md<.4){x+=Math.sin(md*60)*3;if(Math.floor(md*16)%2)tint='#f08fb5'}
   sprite(Math.floor(beat*2+8)%2,x,y,3,tint);
-  if(G.voice&&mic){const lv=G.live&&t-G.live.t<1.6?G.live.text.replace(/\s/g,'').slice(-7):(mic.r>mic.thr?'♪':'');
+  if(G.voice&&mic){const lv=G.live&&t-G.live.t<1.6?G.live.text.replace(/\s/g,'').slice(-7):(mic.r>mic.thr&&mic.fv&&mic.fv.v&&mic.fv.v!=='s'?VK[mic.fv.v]:mic.r>mic.thr?'♪':'');
     if(lv){ctx.font=F(16);const bw=Math.max(28,ctx.measureText(lv).width+16),bx=Math.min(W-bw-6,x+6),by=y-34;ctx.fillStyle='#1a1338';ctx.fillRect(bx-2,by-2,bw+4,28);ctx.fillStyle='#fff6e0';ctx.fillRect(bx,by,bw,24);ctx.fillRect(x+12,by+24,6,6);
       ctx.fillStyle='#1a1338';ctx.textAlign='center';ctx.fillText(lv,bx+bw/2,by+17)}}
   G.parts=G.parts.filter(p=>t-p.t<.7);G.parts.forEach(p=>{const d=t-p.t;ctx.fillStyle='#f4c95d';ctx.fillRect(p.x+p.vx*d,p.y+p.vy*d+300*d*d,4,4)});
@@ -519,7 +584,9 @@ const dbp=r=>Math.max(0,Math.min(1,(20*Math.log10(Math.max(r,1e-5))+60)/54));
 function drawVoice(t){const on=mic.r>mic.thr;
   const el=$('#lvl');el.style.width=(dbp(mic.r)*100).toFixed(1)+'%';el.className=on?'on':'';
   $('#thrl').style.left=(dbp(mic.thr)*100).toFixed(1)+'%';$('#peak').style.left=(dbp(mic.pk)*100).toFixed(1)+'%';
-  $('#db').textContent=on?'Loud enough: jump!':'Too quiet';
+  const n0=G.notes[Math.min(G.cur,G.N-1)],yv=$('#youV'),fv=mic.fv&&mic.fv.v;
+  $('#db').textContent=on?(chk==='loud'?'Loud enough: jump!':'Loud enough. Checking the sound…'):'Too quiet';
+  yv.textContent=on&&fv&&fv!=='s'?VK[fv]:on&&fv==='s'?'s…':'–';yv.className='yv px'+(on&&fv?(fv===n0.ev||n0.ev==='n'||(fv==='s'&&(n0.ev==='i'||n0.ev==='u'))?' ok':' bad'):'');
   const dpr=Math.min(devicePixelRatio||1,3),Wd=vtl.clientWidth,Hd=vtl.clientHeight;if(!Wd)return;
   if(vtl.width!==Math.round(Wd*dpr)){vtl.width=Math.round(Wd*dpr);vtl.height=Math.round(Hd*dpr)}
   vx.setTransform(dpr,0,0,dpr,0,0);vx.clearRect(0,0,Wd,Hd);const span=3,x=tt=>Wd-(t-MICLAT-tt)/span*Wd,y=r=>Hd-4-dbp(r)*(Hd-8);

@@ -367,18 +367,18 @@ let G=null;
 const RN=['slow','faster','whole word'];
 function vseq(ms){const q=[];ms.forEach((m,i)=>{const e=expV(ms,i);if(e==='rest'||e==='n')return;if(q[q.length-1]!==e)q.push(e)});return q}
 function isSub(exp,runs,alt){let i=0;for(let k=0;k<runs.length;k++){const r=runs[k];if(i<exp.length&&(r===exp[i]||(alt&&alt[k]===exp[i])||(r==='s'&&(exp[i]==='i'||exp[i]==='u'))))i++}return i>=exp.length}
-function wordOK(n){const e=n.w.vseq;if(isSub(e,n.runs,chk==='relaxed'?n.alt:null))return true;if(chk!=='relaxed'||e.length<3)return false;for(let k=0;k<e.length;k++){const e2=e.filter((_,j)=>j!==k);if(isSub(e2,n.runs,n.alt))return true}return false}
+function wordOK(n){const e=n.w.vseq;if(isSub(e,n.runs,chk==='relaxed'?n.alt:null))return true;if(chk!=='relaxed'||e.length<3)return false;for(let k=0;k<e.length;k++){if(e[k]!=='i'&&e[k]!=='u')continue;const e2=e.filter((_,j)=>j!==k);if(isSub(e2,n.runs,n.alt))return true}return false}
 function build(set){
   const list=set.gen?Array.from({length:5},()=>{const p=Math.random()<.5?pick([3,6,8])*100+R(0,90,10):R(580,1480,10);return[read(p).ka,fmt(p)]}):shuffle(set.words.slice()).slice(0,6);
-  let beat=4;const words=[],notes=[],listen={},segs=[];
+  let beat=4;const words=[],notes=[],listen=[],segs=[];
   const seg=(b0,b1,v)=>{const last=segs[segs.length-1],s0=last?last.s0+(last.b1-last.b0)*last.v:0;segs.push({b0,b1,v,s0})};
   list.forEach(([kana,gloss],wi)=>{const ms=morae(kana),w={kana,gloss,ms,wi,notes:[],rounds:[],hits:0,vseq:vseq(ms),icon:iconFor(kana,gloss,stageI),start:beat};
-    for(let r=0;r<3;r++){const per=[1,2,0][r],len=per?Math.ceil(ms.length/per/4)*4:4,Rd={r,per,ls:beat,rs:beat+len,end:beat+2*len,pads:[]};
+    for(let r=0;r<3;r++){const per=[1,1.5,0][r],len=per?Math.ceil(ms.length/per/4)*4:4,Rd={r,per,ls:beat,rs:beat+len,end:beat+2*len,pads:[]};
       seg(Rd.ls,Rd.end,78*(per||1));
-      if(per){ms.forEach((k,i)=>{listen[Math.round((Rd.ls+i/per)*2)]={wi,r,i}});
+      if(per){ms.forEach((k,i)=>{listen.push({b:Rd.ls+i/per,d:1/per,wi,r,i})});
         for(let c=0;c<Math.ceil(ms.length/4);c++)Rd.pads.push(padSet([...new Set(ms.slice(c*4,c*4+4))]));
         ms.forEach((k,i)=>{const n={k,w,wi,r,i,chunk:Math.floor(i/4),beat:Rd.rs+i/per,res:null,t:0,ev:expV(ms,i),score:0,heard:{},firstT:null,win:Math.min(.28,beatDur/per*.42)};w.notes.push(n);notes.push(n)})}
-      else{listen[Math.round(Rd.ls*2)]={wi,r,full:true};
+      else{listen.push({b:Rd.ls,d:2.6,wi,r,full:true});
         Rd.pads.push(shuffle([kana,...shuffle(list.map(x=>x[0]).filter(x=>x!==kana)).slice(0,3)]));
         const n={k:kana,w,wi,r,i:0,chunk:0,full:true,beat:Rd.rs,res:null,t:0,ev:'word',runs:[],cand:null,cc:0,vt:0,firstT:null,heard:{},win:.45};w.notes.push(n);notes.push(n)}
       w.rounds.push(Rd);beat=Rd.end}
@@ -398,7 +398,7 @@ let vlead=.12;
 function sayQuick(txt,rate){if(!voiceOn||!jaVoice)return;try{if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.voice=jaVoice;u.lang=jaVoice.lang;u.rate=rate||1.15;u.pitch=1.05;
   const c=performance.now();u.onstart=()=>{const d=(performance.now()-c)/1000;if(d<.6)vlead=vlead*.7+d*.3};speechSynthesis.speak(u)}catch(e){}}
 const VOW={a:'あ',i:'い',u:'う',e:'え',o:'お',n:'ん'};
-function sayMora(L){const w=G.words[L.wi];if(L.full){sayQuick(w.kana,1);return}const h=toH(w.ms[L.i]),rt=L.r===1?1.35:1.15;if(h==='っ')return;
+function sayMora(L){const w=G.words[L.wi];if(L.full){sayQuick(w.kana,1);return}const h=toH(w.ms[L.i]),rt=L.r===1?1.25:1.15;if(h==='っ')return;
   if(h==='ー'){const p=mr(w.ms[L.i-1]||'');sayQuick(VOW[p.slice(-1)]||'あ',rt);return}sayQuick(w.ms[L.i],rt)}
 /* ---------- voice input ---------- */
 let sens=1;$('#sens').oninput=e=>{sens=+e.target.value};
@@ -538,9 +538,10 @@ function toMenu(){G=null;stopRec();try{speechSynthesis.cancel()}catch(e){}render
 const BLIP=[0,2,4,7,9,12,14,16];
 function tick(){if(!G||G.ended)return;
   while(G.nextStep<ac.currentTime+.15&&G.nextStep<G.endT){playStep(G.step,G.nextStep);
-    {const L=G.listen[G.step];if(L&&!L.full)tone('square',mf(72+BLIP[L.i%8]),G.nextStep,beatDur*(L.r?.18:.3),voiceOn&&jaVoice?.03:.07);else if(L)[0,4,7].forEach(o=>tone('triangle',mf(72+o),G.nextStep,beatDur*.8,voiceOn&&jaVoice?.02:.05))}
+    {G.li=G.li||0;const sb=G.step/2;while(G.li<G.listen.length&&G.listen[G.li].b<sb+.5){const L=G.listen[G.li++];if(L.b<sb-.01)continue;const at=G.t0+L.b*beatDur;
+      if(!L.full)tone('square',mf(72+BLIP[L.i%8]),at,beatDur*(L.r?.22:.3),voiceOn&&jaVoice?.03:.07);else [0,4,7].forEach(o=>tone('triangle',mf(72+o),at,beatDur*.8,voiceOn&&jaVoice?.02:.05))}}
     G.step++;G.nextStep+=beatDur/2}
-  while(G.cur<G.N){const n=G.notes[G.cur],lim=n.full?(G.voice?beatDur*3.6:n.win):(G.voice?Math.min(.28,beatDur/(n.r?2:1)*.42)+MICLAT:Math.min(.2,beatDur/(n.r?2:1)*.42));if(now()-bt(n.beat)<=lim)break;
+  while(G.cur<G.N){const n=G.notes[G.cur],lim=n.full?(G.voice?beatDur*3.6:n.win):(G.voice?n.win+MICLAT:Math.min(.2,n.win));if(now()-bt(n.beat)<=lim)break;
     if(G.voice&&n.full){resolve(G.cur,'miss',-1,!n.voiced?'TOO QUIET':n.runs.length?'HEARD '+n.runs.filter(v=>v!=='s').map(v=>VK[v]).join(''):'NOT CLEAR');continue}
     if(G.voice&&n.ev==='rest')resolve(G.cur,'rest',-1);
     else if(G.voice){let top=null,c=0;for(const v in n.heard)if(n.heard[v]>c){c=n.heard[v];top=v}resolve(G.cur,'miss',-1,!n.voiced?'TOO QUIET':top&&top!==n.ev?'HEARD '+VK[top]:'NOT CLEAR')}
@@ -550,7 +551,7 @@ function tick(){if(!G||G.ended)return;
     const n=G.notes[Math.min(G.cur,G.N-1)],sk=$('#sayK');sk.textContent=n.k;sk.classList.toggle('wd',!!n.full);$('#sayR').textContent=n.full?roLine(n.w.ms):mr(n.k).replace(/[()]/g,'')}
   const b=bnow(),wi=curWord(b),w=G.words[wi];
   if(G.voice){const Rd=roundAt(w,b),tg=b>=Rd.rs-.25&&b<Rd.end-.1?.05:.22;if(G.duck!==tg){G.duck=tg;master.gain.setTargetAtTime(tg,ac.currentTime,.06)}}
-  G.said=G.said||{};const sb=Math.floor(b*2);for(const ns of [sb,sb+1]){const L=G.listen[ns];if(!L||G.said[ns])continue;const d=now()-bt(ns/2);if(d>=-vlead&&d<.12){G.said[ns]=1;sayMora(L)}else if(d>=.12)G.said[ns]=1}
+  G.lj=G.lj||0;while(G.lj<G.listen.length){const L=G.listen[G.lj],d=now()-bt(L.b);if(d<-vlead)break;G.lj++;if(d<.12)sayMora(L)}
   if(wi!==G.wordShown&&b>=w.ls-1)renderWord(wi);
   updateWord(b);renderPads();
   if(ac.currentTime>G.endT)end()}
@@ -619,8 +620,8 @@ function draw(){requestAnimationFrame(draw);if(!cv.width)return;const s=cv.width
     if(!n.res)food(n,x,0,labelFor(n),'#fff6e0',null,a);
     else if(n.res==='miss')food(n,x,0,n.k,'#8f86ad','#8f86ad',.85);
     else{const d=t-n.t;if(d<.5)food(n,x,d*140,n.k,'#f4c95d',null,1-d/.5)}}
-  let L=G.listen[Math.floor(beat*2)],fr=(beat*2)%1;if(!L){const pL=G.listen[Math.floor(beat*2)-1];if(pL&&!pL.r){L=pL;fr=1+fr}else{for(let q=1;q<=3;q++){const fL=G.listen[Math.floor(beat*2)-q];if(fL&&fL.full){L=fL;fr=q+fr;break}}}}
-  if(L){const w=G.words[L.wi],m=L.full?w.kana:w.ms[L.i],sub=L.full?roLine(w.ms):mr(L.full?'':m);ctx.globalAlpha=Math.max(0,1-fr*(L.full?.25:.45));ctx.font=F(L.full?28:32);
+  let L=null,fr=0;for(let q=Math.max(0,(G.lj||0)-3);q<G.listen.length;q++){const e=G.listen[q];if(e.b>beat)break;if(beat<e.b+e.d){L=e;fr=(beat-e.b)/Math.min(1,e.d)}}
+  if(L){const w=G.words[L.wi],m=L.full?w.kana:w.ms[L.i],sub=L.full?roLine(w.ms):mr(L.full?'':m);ctx.globalAlpha=Math.max(0,1-fr*(L.full?.25:.6));ctx.font=F(L.full?28:32);
     const bw=Math.max(92,ctx.measureText(m).width+28);ctx.fillStyle='#fff6e0';ctx.fillRect(W/2-bw/2,44,bw,60);ctx.fillRect(W/2-8,104,16,8);ctx.fillStyle='#1a1338';ctx.textAlign='center';
     ctx.fillText(m,W/2,80);ctx.font=F(13);ctx.fillText(sub,W/2,98);ctx.globalAlpha=1}
   const jd=t-G.jumpT,md=t-G.missT;let y=GROUND-42,x=RUNX,tint=null;

@@ -7,6 +7,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Yen Beat">
 <meta name="theme-color" content="#140f2e">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>Yen Beat</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -58,6 +62,9 @@ canvas{display:block;width:calc(100% - 24px);margin:0 12px;aspect-ratio:400/280;
 .stage .meta{text-align:right;font-size:12px;color:var(--mute);white-space:nowrap}
 .stage em{display:block;font-style:normal;color:var(--teal)}
 .opts{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.install{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:#2e2360;border:2px solid var(--gold);border-radius:16px;padding:10px 10px 10px 12px;margin-bottom:12px}
+.install img{border-radius:10px;image-rendering:pixelated}.install b{display:block;font-size:15px}.install span{display:block;font-size:13px;color:var(--mute)}.install span b{display:inline;color:var(--ink);font-size:13px}
+.install svg{vertical-align:-3px;color:var(--teal)}
 .vsl{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:15px;flex:1}
 .vsl select{flex:1;min-height:44px;font:16px "M PLUS Rounded 1c",sans-serif;background:var(--deep);color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:0 10px;max-width:100%}
 .pad .kn.wd{font-size:22px;line-height:1.2}
@@ -162,6 +169,11 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:p
 
   <section class="view" id="menu">
    <div class="scroll">
+    <div class="install" id="install" hidden>
+     <img src="icons/icon-180.png" alt="" width="44" height="44">
+     <div><b>Install Yen Beat on your iPhone</b><span>Tap <svg viewBox="0 0 20 24" width="14" height="17" aria-label="Share"><path d="M10 1v14M5 6l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 10H3v12h14V10h-3" fill="none" stroke="currentColor" stroke-width="2"/></svg> <b>Share</b> (or <b>•••</b> then Share), then <b>Add to Home Screen</b>. It opens full screen and works offline.</span></div>
+     <button class="ib" id="installX" aria-label="Hide">✕</button>
+    </div>
     <p class="note" style="margin:0 0 6px">Listen to a word, then play it back one syllable per beat. Tags show:</p>
     <div class="seg" id="tagseg" role="group" aria-label="Tags show">
      <button data-t="romaji" aria-pressed="true">Romaji</button>
@@ -677,7 +689,12 @@ function fit(){const ph=$('#phone'),fb=$('#fitbox');
   ph.style.transform=`scale(${s})`;fb.style.width=426*s+'px';fb.style.height=898*s+'px';resize()}
 addEventListener('resize',fit);if(realMq.addEventListener)realMq.addEventListener('change',fit);fit();
 
-renderStages();showPanel('menu');loadVoices();if(document.fonts)document.fonts.load(F(16)).then(()=>{},()=>{});requestAnimationFrame(draw);
+renderStages();showPanel('menu');
+{const standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;let hid=false;try{hid=localStorage.getItem('yenbeat-installx')==='1'}catch(e){}
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(ios&&!standalone&&!hid&&location.protocol==='https:')$('#install').hidden=false;
+  $('#installX').onclick=()=>{$('#install').hidden=true;try{localStorage.setItem('yenbeat-installx','1')}catch(e){}};
+  if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}}loadVoices();if(document.fonts)document.fonts.load(F(16)).then(()=>{},()=>{});requestAnimationFrame(draw);
 }
 </script>
 </body>

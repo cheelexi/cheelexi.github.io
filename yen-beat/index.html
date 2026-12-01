@@ -57,7 +57,10 @@ canvas{display:block;width:calc(100% - 24px);margin:0 12px;aspect-ratio:400/280;
 .stage b{font-size:15px;line-height:1.2}
 .stage .meta{text-align:right;font-size:12px;color:var(--mute);white-space:nowrap}
 .stage em{display:block;font-style:normal;color:var(--teal)}
-.opts{display:flex;gap:16px;flex-wrap:wrap}
+.opts{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.vsl{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:15px;flex:1}
+.vsl select{flex:1;min-height:44px;font:16px "M PLUS Rounded 1c",sans-serif;background:var(--deep);color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:0 10px;max-width:100%}
+.pad .kn.wd{font-size:22px;line-height:1.2}
 label.chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;color:var(--mute);cursor:pointer;font-size:15px}
 label.chk input{width:20px;height:20px;accent-color:var(--gold)}
 .note{font-size:13px;color:var(--mute);margin:2px 0 8px}
@@ -98,7 +101,7 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:p
 .vbox{gap:8px}
 .say{display:flex;align-items:baseline;justify-content:center;gap:12px;min-height:54px;background:var(--deep);border-radius:18px;padding:4px 12px}
 .say .lab{font-size:13px;color:var(--mute);align-self:center}
-.say .sk{font-size:40px;line-height:1.1;color:var(--gold)}.say .sr{font-size:20px;font-weight:800}
+.say .sk{font-size:40px;line-height:1.1;color:var(--gold)}.say .sk.wd{font-size:26px}.say .sr{font-size:20px;font-weight:800}
 .vpanel{background:var(--deep);border-radius:18px;padding:10px 12px;display:grid;gap:8px}
 .vhead{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
 #db{font-variant-numeric:tabular-nums}
@@ -178,7 +181,7 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:p
      <div class="tune"><button class="btn" id="tune">Tune to my voice</button><span class="note" id="tuneSt"></span></div>
     </div>
     <p class="note" id="micnote" style="margin-top:8px">Say each syllable out loud on its beat. Headphones help, so the music isn't heard as your voice.</p>
-    <div class="opts"><label class="chk"><input type="checkbox" id="oVo" checked> Voice</label></div>
+    <div class="opts"><label class="chk"><input type="checkbox" id="oVo" checked> Voice</label><label class="vsl">Speaker <select id="vsel" aria-label="Japanese voice"></select></label></div>
     <p class="note" id="vnote"></p>
     <details><summary>Sound-change cheat sheet</summary>
      <div class="chips">
@@ -261,10 +264,18 @@ const saveBest=()=>{try{localStorage.setItem('yenbeat-best',JSON.stringify(best)
 
 /* ---------- voice ---------- */
 let jaVoice=null;
-function loadVoices(){try{jaVoice=speechSynthesis.getVoices().find(v=>/^ja/i.test(v.lang))||null}catch(e){jaVoice=null}
+const VPREF=[/nanami/i,/kyoko.*(premium|enhanced|拡張|プレミアム)/i,/o-?ren.*(premium|enhanced|拡張|プレミアム)/i,/google.*(日本語|japan)/i,/kyoko/i,/o-?ren/i,/haruka|ayumi|sayaka|mizuki|aoi|mayu|shiori|nanami/i];
+const VMALE=/otoya|hattori|ichiro|keita|takumi|daichi|naoki|kenji/i;
+function jaVoices(){try{return speechSynthesis.getVoices().filter(v=>/^ja/i.test(v.lang))}catch(e){return[]}}
+function pickVoice(vs){let saved=null;try{saved=localStorage.getItem('yenbeat-voice')}catch(e){}
+  if(saved){const v=vs.find(v=>v.name===saved);if(v)return v}
+  for(const re of VPREF){const v=vs.find(v=>re.test(v.name)&&!VMALE.test(v.name));if(v)return v}
+  return vs.find(v=>!VMALE.test(v.name))||vs[0]||null}
+function loadVoices(){const vs=jaVoices();jaVoice=pickVoice(vs);
+  const sel=$('#vsel');if(sel){sel.innerHTML=vs.length?vs.map(v=>`<option value="${v.name.replace(/"/g,'&quot;')}"${v===jaVoice?' selected':''}>${v.name.replace(/</g,'&lt;')}${VMALE.test(v.name)?' (male)':''}</option>`).join(''):'<option>No Japanese voice on this device</option>';sel.disabled=!vs.length}
   const vn=$('#vnote');if(vn)vn.textContent=jaVoice?'Turn off silent mode to hear the music and the Japanese voice.':'Turn off silent mode for music. No Japanese voice found here, so words show as text only.'}
 if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}else loadVoices();
-function speak(t){if(!voiceOn||!jaVoice)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.voice=jaVoice;u.lang=jaVoice.lang;u.rate=.8;speechSynthesis.speak(u)}catch(e){}}
+function speak(t){if(!voiceOn||!jaVoice)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.voice=jaVoice;u.lang=jaVoice.lang;u.rate=.9;u.pitch=1.05;speechSynthesis.speak(u)}catch(e){}}
 
 /* ---------- chiptune audio ---------- */
 let ac=null,master,noiseBuf,beatDur=.6,leadPat=[];
@@ -344,17 +355,32 @@ document.querySelectorAll('#tagseg button').forEach(b=>b.onclick=()=>{tagMode=b.
 let ctlMode='voice';
 document.querySelectorAll('#ctlseg button').forEach(b=>b.onclick=()=>{ctlMode=b.dataset.c;document.querySelectorAll('#ctlseg button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#micnote').hidden=ctlMode!=='voice';$('#vopts').hidden=ctlMode!=='voice'});
 $('#oVo').onchange=e=>voiceOn=e.target.checked;
+$('#vsel').onchange=e=>{const v=jaVoices().find(v=>v.name===e.target.value);if(v){jaVoice=v;try{localStorage.setItem('yenbeat-voice',v.name)}catch(x){}speak('いらっしゃいませ')}};loadVoices();
 
 /* ---------- game ---------- */
 let G=null;
+const RN=['slow','faster','whole word'];
+function vseq(ms){const q=[];ms.forEach((m,i)=>{const e=expV(ms,i);if(e==='rest'||e==='n')return;if(q[q.length-1]!==e)q.push(e)});return q}
+function isSub(exp,runs){let i=0;for(const r of runs){if(i<exp.length&&(r===exp[i]||(r==='s'&&(exp[i]==='i'||exp[i]==='u'))))i++}return i>=exp.length}
 function build(set){
-  const list=set.gen?Array.from({length:6},()=>{const p=Math.random()<.5?pick([3,6,8])*100+R(0,90,10):R(580,1480,10);return[read(p).ka,fmt(p)]}):shuffle(set.words.slice());
-  let beat=4;const words=[],notes=[],listen={};
-  list.forEach(([kana,gloss],wi)=>{const ms=morae(kana),bars=Math.ceil(ms.length/4),w={kana,gloss,ms,bars,ls:beat,rs:beat+bars*4,pads:[],notes:[],spoken:false,hits:0};
-    for(let b=0;b<bars;b++)w.pads.push(padSet([...new Set(ms.slice(b*4,b*4+4))]));
-    ms.forEach((k,i)=>{listen[w.ls+i]={wi,i};const n={k,w,wi,bar:Math.floor(i/4),i,beat:w.rs+i,res:null,t:0,ev:expV(ms,i),score:0,heard:{},firstT:null};w.notes.push(n);notes.push(n)});
-    w.icon=iconFor(kana,gloss,stageI);w.end=w.rs+bars*4;beat=w.end;words.push(w)});
-  return{words,notes,listen,endBeat:beat+2}}
+  const list=set.gen?Array.from({length:5},()=>{const p=Math.random()<.5?pick([3,6,8])*100+R(0,90,10):R(580,1480,10);return[read(p).ka,fmt(p)]}):shuffle(set.words.slice()).slice(0,6);
+  let beat=4;const words=[],notes=[],listen={},segs=[];
+  const seg=(b0,b1,v)=>{const last=segs[segs.length-1],s0=last?last.s0+(last.b1-last.b0)*last.v:0;segs.push({b0,b1,v,s0})};
+  list.forEach(([kana,gloss],wi)=>{const ms=morae(kana),w={kana,gloss,ms,wi,notes:[],rounds:[],hits:0,vseq:vseq(ms),icon:iconFor(kana,gloss,stageI),start:beat};
+    for(let r=0;r<3;r++){const per=[1,2,0][r],len=per?Math.ceil(ms.length/per/4)*4:4,Rd={r,per,ls:beat,rs:beat+len,end:beat+2*len,pads:[]};
+      seg(Rd.ls,Rd.end,78*(per||1));
+      if(per){ms.forEach((k,i)=>{listen[Math.round((Rd.ls+i/per)*2)]={wi,r,i}});
+        for(let c=0;c<Math.ceil(ms.length/4);c++)Rd.pads.push(padSet([...new Set(ms.slice(c*4,c*4+4))]));
+        ms.forEach((k,i)=>{const n={k,w,wi,r,i,chunk:Math.floor(i/4),beat:Rd.rs+i/per,res:null,t:0,ev:expV(ms,i),score:0,heard:{},firstT:null,win:Math.min(.28,beatDur/per*.42)};w.notes.push(n);notes.push(n)})}
+      else{listen[Math.round(Rd.ls*2)]={wi,r,full:true};
+        Rd.pads.push(shuffle([kana,...shuffle(list.map(x=>x[0]).filter(x=>x!==kana)).slice(0,3)]));
+        const n={k:kana,w,wi,r,i:0,chunk:0,full:true,beat:Rd.rs,res:null,t:0,ev:'word',runs:[],cand:null,cc:0,vt:0,firstT:null,heard:{},win:.45};w.notes.push(n);notes.push(n)}
+      w.rounds.push(Rd);beat=Rd.end}
+    w.ls=w.start;w.rs=w.rounds[2].rs;w.end=beat;words.push(w)});
+  return{words,notes,listen,segs,endBeat:beat+2}}
+function S(b){const g=G.segs;if(!g.length||b<g[0].b0)return(b-(g[0]?g[0].b0:0))*78;let k=g.length-1;for(let i=0;i<g.length;i++)if(b<g[i].b1){k=i;break}return g[k].s0+(b-g[k].b0)*g[k].v}
+function roundAt(w,b){for(const Rd of w.rounds)if(b<Rd.end)return Rd;return w.rounds[2]}
+const labelFor=n=>n.full?(tagMode==='kana'?n.k:tagMode==='blank'?'?':roLine(n.w.ms)):tagText(n.k);
 const bt=b=>G.t0+b*beatDur;
 const now=()=>ac.currentTime-G.lat;
 const bnow=()=>(now()-G.t0)/beatDur;
@@ -363,11 +389,11 @@ function showPanel(n){$('#menu').hidden=n!=='menu';$('#play').hidden=n!=='play';
   $('#quit').hidden=n!=='play';$('#rep').hidden=n!=='play';
   $('#ttl').innerHTML=n==='menu'?'<span class="px" lang="ja">円ビート</span>Yen Beat':n==='play'?`<span class="px" lang="ja">${SETS[stageI].jp}</span>`:'Results'}
 let vlead=.12;
-function sayQuick(txt){if(!voiceOn||!jaVoice)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.voice=jaVoice;u.lang=jaVoice.lang;u.rate=1.15;
+function sayQuick(txt,rate){if(!voiceOn||!jaVoice)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.voice=jaVoice;u.lang=jaVoice.lang;u.rate=rate||1.15;u.pitch=1.05;
   const c=performance.now();u.onstart=()=>{const d=(performance.now()-c)/1000;if(d<.6)vlead=vlead*.7+d*.3};speechSynthesis.speak(u)}catch(e){}}
 const VOW={a:'あ',i:'い',u:'う',e:'え',o:'お',n:'ん'};
-function sayMora(L){const w=G.words[L.wi],h=toH(w.ms[L.i]);if(h==='っ')return;
-  if(h==='ー'){const p=mr(w.ms[L.i-1]||'');sayQuick(VOW[p.slice(-1)]||'あ');return}sayQuick(w.ms[L.i])}
+function sayMora(L){const w=G.words[L.wi];if(L.full){sayQuick(w.kana,1);return}const h=toH(w.ms[L.i]),rt=L.r===1?1.35:1.15;if(h==='っ')return;
+  if(h==='ー'){const p=mr(w.ms[L.i-1]||'');sayQuick(VOW[p.slice(-1)]||'あ',rt);return}sayQuick(w.ms[L.i],rt)}
 /* ---------- voice input ---------- */
 let sens=1;$('#sens').oninput=e=>{sens=+e.target.value};
 /* ---------- vowel detection ---------- */
@@ -429,7 +455,11 @@ function micTick(){if(!G||G.ended||!mic||!G.voice)return;const t=now()-MICLAT,r=
   mic.fv=r>mic.thr?frameVowel():{v:null};
   if(G.cur>=G.N)return;const n=G.notes[G.cur],d=t-bt(n.beat);
   if(toH(n.k)==='っ'){if(d>=0)resolve(G.cur,'rest',-1);return}
-  if(d<-G.WIN)return;
+  if(n.full){if(d<-beatDur*.3)return;if(r<=mic.thr)return;n.voiced=true;if(n.firstT==null)n.firstT=t;
+    if(chk==='loud'){n.vt+=.01;if(n.vt>=.3)resolve(G.cur,Math.abs(n.firstT-bt(n.beat))<=beatDur*.4?'perfect':'good',-1);return}
+    const v=mic.fv.v;if(v){if(v!=='s')n.heard[v]=(n.heard[v]||0)+1;if(v===n.cand)n.cc++;else{n.cand=v;n.cc=1}if(n.cc===3&&n.runs[n.runs.length-1]!==v)n.runs.push(v)}
+    if(isSub(n.w.vseq,n.runs))resolve(G.cur,Math.abs(n.firstT-bt(n.beat))<=beatDur*.4?'perfect':'good',-1);return}
+  if(d<-n.win)return;
   const voiced=r>mic.thr;if(!voiced)return;n.voiced=true;
   const fv=mic.fv,ev=n.ev;let sc=0;
   if(chk==='loud'||ev==='n')sc=1;else if(fv.v===ev)sc=1;else if(fv.v==='s'&&(ev==='i'||ev==='u'))sc=.5;
@@ -450,24 +480,24 @@ function micFail(){stopRec();const n=$('#micnote');n.textContent="The microphone
 function primeTTS(){try{if(jaVoice){const u=new SpeechSynthesisUtterance('あ');u.volume=0;u.voice=jaVoice;speechSynthesis.speak(u)}}catch(e){}}
 function start(){initAudio();if(ac.resume)ac.resume();primeTTS();const set=SETS[stageI];beatDur=60/set.bpm;makeLead(stageI+3);
   G={set,...build(set),t0:ac.currentTime+.35,lat:ac.outputLatency||ac.baseLatency||0,cur:0,padKey:'',wordShown:-1,score:0,combo:0,maxCombo:0,per:0,good:0,miss:0,step:0,jumpT:-9,missT:-9,fx:[],parts:[],ended:false};
-  G.N=G.notes.length;G.voice=ctlMode==='voice'&&!!mic;G.WIN=G.voice?Math.min(.28,beatDur*.42):Math.min(.2,beatDur*.42);G.MW=G.voice?G.WIN+MICLAT:G.WIN;G.cal=[];G.rr={};if(mic){mic.hist=[];mic.long=[]}master.gain.value=G.voice?.22:.45;$('#pads').hidden=G.voice;$('#vbox').hidden=!G.voice;$('#heard').className='heard';$('#htxt').textContent=G.voice&&!rec?'(word check off: no speech recognition here)':'…';G.live=null;G.nextStep=G.t0;G.endT=bt(G.endBeat);
+  G.N=G.notes.length;G.voice=ctlMode==='voice'&&!!mic;G.cal=[];G.rr={};if(mic){mic.hist=[];mic.long=[]}master.gain.value=G.voice?.22:.45;$('#pads').hidden=G.voice;$('#vbox').hidden=!G.voice;$('#heard').className='heard';$('#htxt').textContent=G.voice&&!rec?'(word check off: no speech recognition here)':'…';G.live=null;G.nextStep=G.t0;G.endT=bt(G.endBeat);
   showPanel('play');renderWord(0);renderPads()}
 function curWord(b){const ws=G.words;for(let i=0;i<ws.length;i++)if(b<ws[i].end)return i;return ws.length-1}
 function renderWord(wi){G.wordShown=wi;const w=G.words[wi];
   $('#word').innerHTML=w.ms.map(m=>`<span class="m">${m}</span>`).join('');
   $('#wro').textContent=roLine(w.ms);$('#gl').textContent=w.gloss}
-function updateWord(b){const w=G.words[G.wordShown],spans=$('#word').children,listening=b<w.rs-.15,hide=!listening&&tagMode!=='kana';
-  const ph=$('#phase'),txt=b<w.ls?'Get ready…':listening?'Listen ♪':'Your turn!';if(ph.textContent!==txt){ph.textContent=txt;ph.className='phase'+(listening||b<w.ls?'':' go')}
-  $('#wro').style.visibility=hide?'hidden':'visible';
-  for(let i=0;i<spans.length;i++){const n=w.notes[i];let c='m';
-    if(listening){if(Math.floor(b)-w.ls===i)c+=' on'}
+function updateWord(b){const w=G.words[G.wordShown],Rd=roundAt(w,b),spans=$('#word').children,listening=b<Rd.rs-.15,hide=!listening&&tagMode!=='kana';
+  const tag=` · ${Rd.r+1}/3 ${RN[Rd.r]}`,ph=$('#phase'),txt=b<w.ls?'Get ready…':(listening?'Listen ♪':'Your turn!')+tag;if(ph.textContent!==txt){ph.textContent=txt;ph.className='phase'+(listening||b<w.ls?'':' go')}
+  $('#wro').style.visibility=hide?'hidden':'visible';const rn=w.notes.filter(q=>q.r===Rd.r);
+  for(let i=0;i<spans.length;i++){const n=Rd.per?rn[i]:rn[0];let c='m';
+    if(listening){if(Rd.per?Math.floor((b-Rd.ls)*Rd.per)===i:b-Rd.ls>=0&&b-Rd.ls<1.6)c+=' on'}
     else if(n.res)c+=n.res==='miss'?' miss':' hit';
     else{if(G.notes[G.cur]===n)c+=' next';if(hide)c+=' dim'}
     const txt2=(!listening&&hide&&!n.res)?'・':w.ms[i];
     if(spans[i].className!==c)spans[i].className=c;if(spans[i].textContent!==txt2)spans[i].textContent=txt2}}
-function renderPads(){const n=G.notes[Math.min(G.cur,G.N-1)],key=n.wi+'-'+n.bar;if(key===G.padKey)return;G.padKey=key;
-  G.pads=n.w.pads[n.bar];
-  $('#pads').innerHTML=G.pads.map((k,i)=>`<button class="pad" data-l="${i}"><span class="k">${'DFJK'[i]}</span><span class="kn" lang="ja">${k}</span><small class="pr">${mr(k).replace(/[()]/g,'')}</small></button>`).join('')}
+function renderPads(){const n=G.notes[Math.min(G.cur,G.N-1)],key=n.wi+'-'+n.r+'-'+n.chunk;if(key===G.padKey)return;G.padKey=key;
+  G.pads=n.w.rounds[n.r].pads[n.chunk];
+  $('#pads').innerHTML=G.pads.map((k,i)=>`<button class="pad" data-l="${i}"><span class="k">${'DFJK'[i]}</span><span class="kn${n.full?' wd':''}" lang="ja">${k}</span><small class="pr">${n.full?roLine(morae(k)):mr(k).replace(/[()]/g,'')}</small></button>`).join('')}
 function flash(i,c,ms){const b=$('#pads').children[i];if(!b)return;b.classList.add(c);setTimeout(()=>b.classList.remove(c),ms)}
 function float(text,col){G.fx.push({text,col,t:now()})}
 function burst(){for(let i=0;i<10;i++)G.parts.push({x:HITX,y:GROUND-30,vx:(Math.random()-.3)*140,vy:-Math.random()*170-50,t:now()})}
@@ -475,32 +505,34 @@ function resolve(k,r,lane,why){const n=G.notes[k];n.res=r;n.t=now();G.cur=k+1;
   if(r==='rest'){n.w.hits++;G.good++;n.res='good';}else
   if(r==='miss'){G.miss++;G.combo=0;G.missT=now();sfxMiss();float(why||'MISS','#f08fb5');const ci=G.pads.indexOf(n.k);if(ci>=0)flash(ci,'right',260);if(lane>=0)flash(lane,'bad',200)}
   else{r==='perfect'?G.per++:G.good++;n.w.hits++;G.combo++;G.maxCombo=Math.max(G.maxCombo,G.combo);G.score+=(r==='perfect'?100:60)+Math.min(G.combo,30)*5;G.jumpT=now();sfxCoin();float(r==='perfect'?'PERFECT':'GOOD','#f4c95d');burst();flash(lane,'ok',150)}
-  if(n.i===n.w.ms.length-1){const w=n.w;setTimeout(()=>{if(G&&!G.ended)float(`${w.kana}  ${w.hits}/${w.ms.length}`,w.hits===w.ms.length?'#4fc1c6':'#f6efe2')},120)}}
+  if(n.full){const w=n.w;setTimeout(()=>{if(G&&!G.ended)float(`${w.kana}  ${w.hits}/${w.notes.length}`,w.hits===w.notes.length?'#4fc1c6':'#f6efe2')},120)}}
 function press(lane){if(!G||G.ended)return;const pb=$('#pads').children[lane];if(pb){pb.classList.add('down');setTimeout(()=>pb.classList.remove('down'),90)}
   const k=G.cur;if(k>=G.N)return;const n=G.notes[k],d=now()-bt(n.beat);
-  if(d<-G.WIN){if(d>-beatDur*.7)float('EARLY','#b3a7d6');return}
-  resolve(k,G.pads[lane]===n.k?(Math.abs(d)<=PERF?'perfect':'good'):'miss',lane)}
+  if(d<-n.win){if(d>-beatDur*.5)float('EARLY','#b3a7d6');return}
+  resolve(k,G.pads[lane]===n.k?(Math.abs(d)<=(n.full?.2:PERF)?'perfect':'good'):'miss',lane)}
 function end(){G.ended=true;stopRec();const acc=(G.per+G.good)/G.N,key='set-'+stageI,b=best[key];
   if(!b||G.score>b.score){best[key]={score:G.score,acc};saveBest()}
   const title=acc>=.9?'Excellent! 優':acc>=.7?'Cleared! 合格':'Keep practising';
   $('#resBody').innerHTML=`<h2>${title}</h2><div class="stats"><div><b>${G.score}</b>score</div><div><b>${Math.round(acc*100)}%</b>on beat</div><div><b>${G.maxCombo}</b>best combo</div><div><b>${G.per}</b>perfect</div><div><b>${G.good}</b>good</div><div><b>${G.miss}</b>missed</div></div>`+
-    `<p class="note">Words this round</p><div class="miss">${G.words.map(w=>`<div><span class="n" lang="ja" style="color:${w.hits===w.ms.length?'var(--teal)':'var(--pink)'}">${w.kana}</span><span>${w.hits}/${w.ms.length} · ${w.gloss}</span><span class="r">${roLine(w.ms)}${w.ok===true?' · ✓ said':w.ok===false?' · word not recognised':''}</span></div>`).join('')}</div>`;
+    `<p class="note">Words this round</p><div class="miss">${G.words.map(w=>`<div><span class="n" lang="ja" style="color:${w.hits===w.notes.length?'var(--teal)':'var(--pink)'}">${w.kana}</span><span>${w.hits}/${w.notes.length} · ${w.gloss}</span><span class="r">${roLine(w.ms)}${w.ok===true?' · ✓ said':w.ok===false?' · word not recognised':''}</span></div>`).join('')}</div>`;
   $('#resFoot').innerHTML=`<button class="btn" id="back">Menu</button>${stageI<SETS.length-1?'<button class="btn" id="next">Next set</button>':''}<button class="btn main" id="again">Again</button>`;
   showPanel('result');$('#again').onclick=startClick;$('#back').onclick=toMenu;const nx=$('#next');if(nx)nx.onclick=()=>{stageI++;renderStages();startClick()}}
 function toMenu(){G=null;stopRec();try{speechSynthesis.cancel()}catch(e){}renderStages();showPanel('menu')}
 const BLIP=[0,2,4,7,9,12,14,16];
 function tick(){if(!G||G.ended)return;
   while(G.nextStep<ac.currentTime+.15&&G.nextStep<G.endT){playStep(G.step,G.nextStep);
-    if(G.step%2===0){const L=G.listen[G.step/2];if(L)tone('square',mf(72+BLIP[L.i%8]),G.nextStep,beatDur*.3,voiceOn&&jaVoice?.03:.07)}
+    {const L=G.listen[G.step];if(L&&!L.full)tone('square',mf(72+BLIP[L.i%8]),G.nextStep,beatDur*(L.r?.18:.3),voiceOn&&jaVoice?.03:.07);else if(L)[0,4,7].forEach(o=>tone('triangle',mf(72+o),G.nextStep,beatDur*.8,voiceOn&&jaVoice?.02:.05))}
     G.step++;G.nextStep+=beatDur/2}
-  while(G.cur<G.N&&now()-bt(G.notes[G.cur].beat)>G.MW){const n=G.notes[G.cur];if(G.voice&&n.ev==='rest')resolve(G.cur,'rest',-1);
+  while(G.cur<G.N){const n=G.notes[G.cur],lim=n.full?(G.voice?beatDur*3.6:n.win):(G.voice?Math.min(.28,beatDur/(n.r?2:1)*.42)+MICLAT:Math.min(.2,beatDur/(n.r?2:1)*.42));if(now()-bt(n.beat)<=lim)break;
+    if(G.voice&&n.full){resolve(G.cur,'miss',-1,!n.voiced?'TOO QUIET':n.runs.length?'HEARD '+n.runs.filter(v=>v!=='s').map(v=>VK[v]).join(''):'NOT CLEAR');continue}
+    if(G.voice&&n.ev==='rest')resolve(G.cur,'rest',-1);
     else if(G.voice){let top=null,c=0;for(const v in n.heard)if(n.heard[v]>c){c=n.heard[v];top=v}resolve(G.cur,'miss',-1,!n.voiced?'TOO QUIET':top&&top!==n.ev?'HEARD '+VK[top]:'NOT CLEAR')}
     else resolve(G.cur,'miss',-1)}
   if(G.voice){const bb=bnow();for(const w of G.words)if(!w.checked&&bb>w.end+1.5){w.checked=true;const txt=Object.values(G.rr).filter(r=>r.t>=bt(w.rs-.5)&&r.t<=bt(w.end+1.5)).map(r=>r.text).join(' ');w.heard=txt;
       if(!G.recDead||txt){w.ok=said(w,txt);const h=$('#heard'),ht=$('#htxt');if(w.ok){G.score+=200;float('✓ '+w.kana+' +200','#4fc1c6');h.className='heard ok';ht.textContent='✓ '+w.kana}else{h.className='heard';ht.textContent=txt?txt+' (not quite '+w.kana+')':'nothing for '+w.kana}}}
-    const n=G.notes[Math.min(G.cur,G.N-1)];$('#sayK').textContent=n.k;$('#sayR').textContent=mr(n.k).replace(/[()]/g,'')}
+    const n=G.notes[Math.min(G.cur,G.N-1)],sk=$('#sayK');sk.textContent=n.k;sk.classList.toggle('wd',!!n.full);$('#sayR').textContent=n.full?roLine(n.w.ms):mr(n.k).replace(/[()]/g,'')}
   const b=bnow(),wi=curWord(b),w=G.words[wi];
-  G.said=G.said||{};for(const nb of [Math.floor(b),Math.floor(b)+1]){const L=G.listen[nb];if(!L||G.said[nb])continue;const d=now()-bt(nb);if(d>=-vlead&&d<.15){G.said[nb]=1;sayMora(L)}else if(d>=.15)G.said[nb]=1}
+  G.said=G.said||{};const sb=Math.floor(b*2);for(const ns of [sb,sb+1]){const L=G.listen[ns];if(!L||G.said[ns])continue;const d=now()-bt(ns/2);if(d>=-vlead&&d<.12){G.said[ns]=1;sayMora(L)}else if(d>=.12)G.said[ns]=1}
   if(wi!==G.wordShown&&b>=w.ls-1)renderWord(wi);
   updateWord(b);renderPads();
   if(ac.currentTime>G.endT)end()}
@@ -545,8 +577,8 @@ function pix(map,cx,bottom,sc,tint,a){ctx.globalAlpha=a;const wd=Math.max(...map
 function label(x,y,text,bg,a){ctx.globalAlpha=a;ctx.font=F(14);const w=Math.max(30,ctx.measureText(text).width+14);
   ctx.fillStyle='#1a1338';ctx.fillRect(x-w/2-2,y-2,w+4,24);ctx.fillStyle=bg;ctx.fillRect(x-w/2,y,w,20);ctx.fillRect(x-3,y+20,6,4);
   ctx.fillStyle='#1a1338';ctx.textAlign='center';ctx.fillText(text,x,y+15);ctx.globalAlpha=1}
-function food(n,x,dy,lab,bg,tint,a){const ic=n.w.icon,ih=ic.length*3;ctx.fillStyle='#00000040';ctx.fillRect(x-18,GROUND-2,36,4);
-  pix(ic,x,GROUND-dy,3,tint,a);label(x,GROUND-ih-30-dy,lab,bg,a)}
+function food(n,x,dy,lab,bg,tint,a){const ic=n.w.icon,sc=n.full?4:3,ih=ic.length*sc;ctx.fillStyle='#00000040';ctx.fillRect(x-6*sc,GROUND-2,12*sc,4);
+  pix(ic,x,GROUND-dy,sc,tint,a);label(x,GROUND-ih-30-dy,lab,bg,a)}
 function tag(x,y,text,bg,a){ctx.globalAlpha=a;ctx.font=F(15);const w=Math.max(40,ctx.measureText(text).width+16);
   ctx.fillStyle='#8a5a3c';ctx.fillRect(x-2,y+24,4,GROUND-y-24);
   ctx.fillStyle='#1a1338';ctx.fillRect(x-w/2-2,y-2,w+4,28);ctx.fillStyle=bg;ctx.fillRect(x-w/2,y,w,24);
@@ -555,18 +587,19 @@ function draw(){requestAnimationFrame(draw);if(!cv.width)return;const s=cv.width
   const live=G&&ac,t=live?now():performance.now()/1000,speed=live?78/beatDur:45,beat=live?(t-G.t0)/beatDur:t*1.6;
   const pulse=Math.max(0,1-((beat%1)+1)%1*2.2),TY=GROUND-68;
   if(live&&G.voice&&mic)drawVoice(t);
-  scene(t,t*speed,live&&beat>=0?pulse:0);
+  scene(t,live?S(beat):t*speed,live&&beat>=0?pulse:0);
   if(!live){ctx.fillStyle='#1a133899';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#f4c95d';ctx.font=F(46);ctx.fillText('円ビート',W/2,104);
     ctx.fillStyle='#f6efe2';ctx.font=F(15);ctx.fillText('Listen, then play it back on the beat',W/2,136);sprite(Math.floor(t*6)%2,RUNX,GROUND-42,3);return}
-  for(let k=Math.max(0,G.cur-3);k<G.N;k++){const n=G.notes[k],x=HITX+(bt(n.beat)-t)*speed;if(x>W+40)break;if(x<-50)continue;
-    const a=t<bt(n.w.rs)-beatDur*.5?.3:1;
-    if(!n.res)food(n,x,0,tagText(n.k),'#fff6e0',null,a);
+  const sNow=S(beat);
+  for(let k=Math.max(0,G.cur-4);k<G.N;k++){const n=G.notes[k],x=HITX+S(n.beat)-sNow;if(x>W+60)break;if(x<-60)continue;
+    const a=beat<n.w.rounds[n.r].rs-.5?.3:1;
+    if(!n.res)food(n,x,0,labelFor(n),'#fff6e0',null,a);
     else if(n.res==='miss')food(n,x,0,n.k,'#8f86ad','#8f86ad',.85);
     else{const d=t-n.t;if(d<.5)food(n,x,d*140,n.k,'#f4c95d',null,1-d/.5)}}
-  const L=G.listen[Math.floor(beat)];
-  if(L){const w=G.words[L.wi],m=w.ms[L.i],fr=beat%1;ctx.globalAlpha=Math.max(0,1-fr*.8);
-    ctx.fillStyle='#fff6e0';ctx.fillRect(W/2-46,44,92,60);ctx.fillRect(W/2-8,104,16,8);ctx.fillStyle='#1a1338';ctx.textAlign='center';
-    ctx.font=F(32);ctx.fillText(m,W/2,80);ctx.font=F(13);ctx.fillText(mr(m),W/2,98);ctx.globalAlpha=1}
+  let L=G.listen[Math.floor(beat*2)],fr=(beat*2)%1;if(!L){const pL=G.listen[Math.floor(beat*2)-1];if(pL&&!pL.r){L=pL;fr=1+fr}else{for(let q=1;q<=3;q++){const fL=G.listen[Math.floor(beat*2)-q];if(fL&&fL.full){L=fL;fr=q+fr;break}}}}
+  if(L){const w=G.words[L.wi],m=L.full?w.kana:w.ms[L.i],sub=L.full?roLine(w.ms):mr(L.full?'':m);ctx.globalAlpha=Math.max(0,1-fr*(L.full?.25:.45));ctx.font=F(L.full?28:32);
+    const bw=Math.max(92,ctx.measureText(m).width+28);ctx.fillStyle='#fff6e0';ctx.fillRect(W/2-bw/2,44,bw,60);ctx.fillRect(W/2-8,104,16,8);ctx.fillStyle='#1a1338';ctx.textAlign='center';
+    ctx.fillText(m,W/2,80);ctx.font=F(13);ctx.fillText(sub,W/2,98);ctx.globalAlpha=1}
   const jd=t-G.jumpT,md=t-G.missT;let y=GROUND-42,x=RUNX,tint=null;
   if(jd<.32)y-=Math.sin(jd/.32*Math.PI)*34;if(md<.4){x+=Math.sin(md*60)*3;if(Math.floor(md*16)%2)tint='#f08fb5'}
   sprite(Math.floor(beat*2+8)%2,x,y,3,tint);
@@ -576,7 +609,7 @@ function draw(){requestAnimationFrame(draw);if(!cv.width)return;const s=cv.width
   G.parts=G.parts.filter(p=>t-p.t<.7);G.parts.forEach(p=>{const d=t-p.t;ctx.fillStyle='#f4c95d';ctx.fillRect(p.x+p.vx*d,p.y+p.vy*d+300*d*d,4,4)});
   G.fx=G.fx.filter(f=>t-f.t<.8);G.fx.forEach(f=>{const d=t-f.t;ctx.globalAlpha=1-d/.8;ctx.fillStyle=f.col;ctx.font=F(f.text.length>8?16:20);ctx.textAlign='center';ctx.fillText(f.text,f.text.length>8?W/2:RUNX+40,GROUND-120-d*30);ctx.globalAlpha=1});
   ctx.textAlign='left';ctx.font=F(15);ctx.fillStyle='#f6efe2';ctx.fillText(String(G.score),12,24);ctx.textAlign='right';ctx.fillStyle='#f4c95d';ctx.fillText(G.combo>1?'×'+G.combo:'',W-12,24);
-  const nw=G.words.length;G.words.forEach((w,i)=>{const done=w.notes.every(n=>n.res);ctx.fillStyle=!done?'#3a2f6e':w.hits===w.ms.length?'#4fc1c6':'#f08fb5';ctx.fillRect(W/2-nw*8+i*16,14,12,8)});
+  const nw=G.words.length;G.words.forEach((w,i)=>{const done=w.notes.every(n=>n.res);ctx.fillStyle=!done?'#3a2f6e':w.hits===w.notes.length?'#4fc1c6':'#f08fb5';ctx.fillRect(W/2-nw*8+i*16,14,12,8)});
   if(beat>=0)for(let i=0;i<4;i++){ctx.fillStyle=i===Math.floor(beat)%4?'#f4c95d':'#3a2f6e';ctx.fillRect(W/2-27+i*14,30,8,8)}
   if(beat<4&&beat>-1){ctx.textAlign='center';ctx.fillStyle='#f6efe2';ctx.font=F(28);ctx.fillText(beat<0?'Ready…':String(4-Math.floor(beat)),W/2,84)}}
 const vtl=$('#vtl'),vx=vtl.getContext('2d');

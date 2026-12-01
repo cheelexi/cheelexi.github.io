@@ -107,7 +107,7 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:p
 #db{font-variant-numeric:tabular-nums}
 #vtl{width:100%;height:64px;aspect-ratio:auto;margin:0;border-radius:10px;background:#120d28;image-rendering:auto}
 .meter{position:relative;height:30px;border-radius:15px;background:#120d28;overflow:hidden}
-.meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#2f7f86,var(--teal));border-radius:15px;transition:width .04s linear}
+.meter i{position:absolute;left:0;top:0;bottom:0;width:100%;background:linear-gradient(90deg,#2f7f86,var(--teal));transform-origin:0 50%;transform:scaleX(0);will-change:transform}
 .meter i.on{background:linear-gradient(90deg,var(--teal),var(--gold))}
 .meter b{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:var(--red)}
 .meter b span{position:absolute;left:6px;top:7px;font:400 12px "DotGothic16",monospace;color:#fff;background:var(--red);padding:0 4px;border-radius:4px}
@@ -117,6 +117,7 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:p
 .heard.ok,.heard.ok b{color:var(--teal)}
 .sens{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12px;color:var(--mute)}
 .sens input{width:100%;accent-color:var(--red);height:28px}
+.sens.dly{margin-top:10px;font-size:14px}.sens.dly span:last-child{min-width:4em;text-align:right;font-variant-numeric:tabular-nums}
 .pad .kn{font:400 34px/1 "DotGothic16",monospace}
 .pad .pr{font:800 17px/1.2 "M PLUS Rounded 1c",sans-serif;opacity:.85;margin-top:6px}
 .pad.ok{filter:brightness(1.3)}.pad.bad{filter:grayscale(1) brightness(.55)}
@@ -181,7 +182,9 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:p
      <div class="tune"><button class="btn" id="tune">Tune to my voice</button><span class="note" id="tuneSt"></span></div>
     </div>
     <p class="note" id="micnote" style="margin-top:8px">Say each syllable out loud on its beat. Headphones help, so the music isn't heard as your voice.</p>
-    <div class="opts"><label class="chk"><input type="checkbox" id="oVo" checked> Voice</label><label class="vsl">Speaker <select id="vsel" aria-label="Japanese voice"></select></label></div>
+    <div class="opts"><label class="chk"><input type="checkbox" id="oVo" checked> Voice</label><label class="chk"><input type="checkbox" id="oSr"> Whole-word speech check</label><label class="vsl">Speaker <select id="vsel" aria-label="Japanese voice"></select></label></div>
+    <label class="sens dly"><span>Sound delay fix</span><input type="range" id="dly" min="0" max="400" step="20" value="0" aria-label="Sound delay fix"><span id="dlyv">0 ms</span></label>
+    <p class="note" style="margin-top:0">Using Bluetooth headphones? If the music feels behind the screen, slide this up until they line up.</p>
     <p class="note" id="vnote"></p>
     <details><summary>Sound-change cheat sheet</summary>
      <div class="chips">
@@ -389,15 +392,18 @@ function showPanel(n){$('#menu').hidden=n!=='menu';$('#play').hidden=n!=='play';
   $('#quit').hidden=n!=='play';$('#rep').hidden=n!=='play';
   $('#ttl').innerHTML=n==='menu'?'<span class="px" lang="ja">円ビート</span>Yen Beat':n==='play'?`<span class="px" lang="ja">${SETS[stageI].jp}</span>`:'Results'}
 let vlead=.12;
-function sayQuick(txt,rate){if(!voiceOn||!jaVoice)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.voice=jaVoice;u.lang=jaVoice.lang;u.rate=rate||1.15;u.pitch=1.05;
+function sayQuick(txt,rate){if(!voiceOn||!jaVoice)return;try{if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.voice=jaVoice;u.lang=jaVoice.lang;u.rate=rate||1.15;u.pitch=1.05;
   const c=performance.now();u.onstart=()=>{const d=(performance.now()-c)/1000;if(d<.6)vlead=vlead*.7+d*.3};speechSynthesis.speak(u)}catch(e){}}
 const VOW={a:'あ',i:'い',u:'う',e:'え',o:'お',n:'ん'};
 function sayMora(L){const w=G.words[L.wi];if(L.full){sayQuick(w.kana,1);return}const h=toH(w.ms[L.i]),rt=L.r===1?1.35:1.15;if(h==='っ')return;
   if(h==='ー'){const p=mr(w.ms[L.i-1]||'');sayQuick(VOW[p.slice(-1)]||'あ',rt);return}sayQuick(w.ms[L.i],rt)}
 /* ---------- voice input ---------- */
 let sens=1;$('#sens').oninput=e=>{sens=+e.target.value};
+let dly=0;try{dly=+(localStorage.getItem('yenbeat-dly')||0)}catch(e){}$('#dly').value=dly;$('#dlyv').textContent=dly+' ms';
+$('#dly').oninput=e=>{dly=+e.target.value;$('#dlyv').textContent=dly+' ms';try{localStorage.setItem('yenbeat-dly',dly)}catch(x){}};
 /* ---------- vowel detection ---------- */
 const VC={m:{a:[750,1250],i:[300,2200],u:[350,1300],e:[480,1900],o:[480,850]},f:{a:[900,1500],i:[350,2800],u:[400,1600],e:[550,2300],o:[550,1000]}};
+let TRIG=null;function trig(M,p,fmax,fs){const k=M+'|'+p+'|'+fs;if(TRIG&&TRIG.k===k)return TRIG;const c=[],s=[];for(let m=0;m<M;m++){const w=2*Math.PI*(m+.5)/M*fmax/fs,cc=new Float64Array(p+1),ss=new Float64Array(p+1);for(let j=0;j<=p;j++){cc[j]=Math.cos(w*j);ss[j]=Math.sin(w*j)}c.push(cc);s.push(ss)}return TRIG={k,c,s}}
 function analyze(buf,sr){const ds=Math.max(1,Math.round(sr/16000)),fs=sr/ds,N=Math.floor(buf.length/ds);
   const x=new Float64Array(N);for(let i=0;i<N;i++){let s=0;for(let j=0;j<ds;j++)s+=buf[i*ds+j];x[i]=s/ds}
   let z=0;for(let i=1;i<buf.length;i++)if((buf[i]>=0)!==(buf[i-1]>=0))z++;const zcr=z/buf.length*sr/2;
@@ -406,8 +412,8 @@ function analyze(buf,sr){const ds=Math.max(1,Math.round(sr/16000)),fs=sr/ds,N=Ma
   if(r[0]<=1e-12)return{zcr};r[0]*=1.0001;
   let a=new Float64Array(p+1);a[0]=1;let e=r[0];
   for(let i=1;i<=p;i++){let acc=r[i];for(let j=1;j<i;j++)acc+=a[j]*r[i-j];const k=-acc/e,t=a.slice();for(let j=1;j<i;j++)a[j]=t[j]+k*t[i-j];a[i]=k;e*=1-k*k;if(e<=0)return{zcr}}
-  const M=256,fmax=4000,env=new Float64Array(M);
-  for(let m=0;m<M;m++){const w=2*Math.PI*(m+.5)/M*fmax/fs;let re=0,im=0;for(let j=0;j<=p;j++){re+=a[j]*Math.cos(w*j);im-=a[j]*Math.sin(w*j)}env[m]=1/(re*re+im*im)}
+  const M=160,fmax=4000,env=new Float64Array(M),TB=trig(M,p,fmax,fs);
+  for(let m=0;m<M;m++){const c=TB.c[m],sn=TB.s[m];let re=0,im=0;for(let j=0;j<=p;j++){re+=a[j]*c[j];im-=a[j]*sn[j]}env[m]=1/(re*re+im*im)}
   const pk=[];for(let m=1;m<M-1;m++)if(env[m]>env[m-1]&&env[m]>=env[m+1])pk.push((m+.5)/M*fmax);
   const at=f=>env[Math.min(M-1,Math.floor(f/fmax*M))];const f1=pk.find(f=>f>=220&&f<=1150);if(!f1)return{zcr};let f2=pk.find(f=>f>f1+200&&f<=3400);if(f2&&f2>1700&&10*Math.log10(at(f2)/at(f1))<-20)f2=undefined;return{f1,f2,zcr}}
 function vowelOf(f1,f2,cal){const sets=cal?[cal]:[VC.m,VC.f];let best=null,bd=1e9;
@@ -434,12 +440,14 @@ $('#tune').onclick=()=>getMic(()=>{$('#tuner').hidden=false;$('#tK').textContent
 $('#tCancel').onclick=()=>{if(T){clearInterval(T.iv);T=null}$('#tuner').hidden=true};
 tuneLabel();
 const MICLAT=.07,SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let mic=null,rec=null,recSess=0;
+let mic=null,rec=null,recSess=0;const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let srOn=!IOS;try{const v=localStorage.getItem('yenbeat-sr');if(v!==null)srOn=v==='1'}catch(e){}
+$('#oSr').checked=srOn;$('#oSr').onchange=e=>{srOn=e.target.checked;try{localStorage.setItem('yenbeat-sr',srOn?'1':'0')}catch(x){}};
 const ACC={やきとり:['焼き鳥','焼鳥'],たこやき:['たこ焼き','たこ焼','蛸焼き'],すし:['寿司','鮨','鮓'],おにぎり:['お握り','御握り'],ぎょうざ:['餃子','ぎょーざ'],てんぷら:['天ぷら','天麩羅','天婦羅'],からあげ:['唐揚げ','から揚げ','唐揚'],いくら:['幾ら'],これ:['此れ'],ください:['下さい'],おかいけい:['お会計','御会計'],ふくろ:['袋'],すみません:['済みません','すいません'],ラーメン:['らあめん']};
 const norm=s=>toH(String(s).replace(/[\s、。,.!?！？「」]/g,''));
 function said(w,txt){const t=norm(txt);if(!t)return false;if([w.kana,...(ACC[w.kana]||[])].some(a=>t.includes(norm(a))))return true;
   const v=String(w.gloss).startsWith('¥')?+w.gloss.replace(/[^0-9]/g,''):0;return !!v&&t.replace(/[,，]/g,'').includes(String(v))}
-function startRec(){if(!SR||rec)return;try{rec=new SR();rec.lang='ja-JP';rec.continuous=true;rec.interimResults=true;
+function startRec(){if(!SR||rec||!srOn)return;try{rec=new SR();rec.lang='ja-JP';rec.continuous=true;rec.interimResults=true;
   rec.onresult=e=>{if(!G||G.ended)return;for(let i=e.resultIndex;i<e.results.length;i++){const k=recSess+'-'+i;const r=G.rr[k]||(G.rr[k]={t:now(),text:''});r.text=e.results[i][0].transcript}
     const last=e.results[e.results.length-1][0].transcript;G.live={text:last,t:now()};$('#heard').className='heard';$('#htxt').textContent=last};
   rec.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted'){rec.off=true;if(G)G.recDead=true;$('#htxt').textContent='(word check off: no speech recognition here)'}};
@@ -450,9 +458,9 @@ function micLevel(){mic.an.getFloatTimeDomainData(mic.buf);let s=0;for(let i=0;i
 function micTick(){if(!G||G.ended||!mic||!G.voice)return;const t=now()-MICLAT,r=micLevel();mic.r=r;
   mic.hist.push([t,r]);mic.long.push([t,r]);while(mic.long.length&&mic.long[0][0]<t-3.2)mic.long.shift();if(r>mic.pk||t-mic.pkT>1){mic.pk=r;mic.pkT=t}while(mic.hist.length&&mic.hist[0][0]<t-.4)mic.hist.shift();
   const b=(t-G.t0)/beatDur;
-  if(b>.3&&b<3.8){G.cal.push(r);const c=[...G.cal].sort((x,y)=>x-y)[Math.floor(G.cal.length/2)];mic.base=Math.max(.012,c*3)}
+  if(b>.3&&b<3.8){G.cal.push(r);if(G.cal.length%10===0){const c=[...G.cal].sort((x,y)=>x-y)[Math.floor(G.cal.length/2)];mic.base=Math.max(.012,c*3)}}
   mic.thr=mic.base*sens;
-  mic.fv=r>mic.thr?frameVowel():{v:null};
+  {const cn=G.notes[Math.min(G.cur,G.N-1)],near=G.cur<G.N&&t>bt(cn.beat)-.5&&t<bt(cn.beat)+(cn.full?beatDur*4:.5);mic.tk=(mic.tk||0)+1;mic.fv=r>mic.thr?(near||mic.tk%3===0?frameVowel():mic.fv||{v:null}):{v:null}}
   if(G.cur>=G.N)return;const n=G.notes[G.cur],d=t-bt(n.beat);
   if(toH(n.k)==='っ'){if(d>=0)resolve(G.cur,'rest',-1);return}
   if(n.full){if(d<-beatDur*.3)return;if(r<=mic.thr)return;n.voiced=true;if(n.firstT==null)n.firstT=t;
@@ -479,8 +487,8 @@ function getMic(cb){initAudio();if(ac.resume)ac.resume();
 function micFail(){stopRec();const n=$('#micnote');n.textContent="The microphone isn't available here. Inside the Claude preview it's always blocked, so open the game file from its own web address (https) to use voice. You can still play with Tap pads.";n.style.color='var(--pink)'}
 function primeTTS(){try{if(jaVoice){const u=new SpeechSynthesisUtterance('あ');u.volume=0;u.voice=jaVoice;speechSynthesis.speak(u)}}catch(e){}}
 function start(){initAudio();if(ac.resume)ac.resume();primeTTS();const set=SETS[stageI];beatDur=60/set.bpm;makeLead(stageI+3);
-  G={set,...build(set),t0:ac.currentTime+.35,lat:ac.outputLatency||ac.baseLatency||0,cur:0,padKey:'',wordShown:-1,score:0,combo:0,maxCombo:0,per:0,good:0,miss:0,step:0,jumpT:-9,missT:-9,fx:[],parts:[],ended:false};
-  G.N=G.notes.length;G.voice=ctlMode==='voice'&&!!mic;G.cal=[];G.rr={};if(mic){mic.hist=[];mic.long=[]}master.gain.value=G.voice?.22:.45;$('#pads').hidden=G.voice;$('#vbox').hidden=!G.voice;$('#heard').className='heard';$('#htxt').textContent=G.voice&&!rec?'(word check off: no speech recognition here)':'…';G.live=null;G.nextStep=G.t0;G.endT=bt(G.endBeat);
+  G={set,...build(set),t0:ac.currentTime+.35,lat:(ac.outputLatency||ac.baseLatency||0)+dly/1000,cur:0,padKey:'',wordShown:-1,score:0,combo:0,maxCombo:0,per:0,good:0,miss:0,step:0,jumpT:-9,missT:-9,fx:[],parts:[],ended:false};
+  G.N=G.notes.length;G.voice=ctlMode==='voice'&&!!mic;G.cal=[];G.rr={};if(mic){mic.hist=[];mic.long=[]}master.gain.value=G.voice?.22:.45;$('#pads').hidden=G.voice;$('#vbox').hidden=!G.voice;$('#heard').className='heard';$('#htxt').textContent=G.voice&&!rec?(srOn?'(word check off: no speech recognition here)':'(whole-word speech check is off)'):'…';G.live=null;G.nextStep=G.t0;G.endT=bt(G.endBeat);
   showPanel('play');renderWord(0);renderPads()}
 function curWord(b){const ws=G.words;for(let i=0;i<ws.length;i++)if(b<ws[i].end)return i;return ws.length-1}
 function renderWord(wi){G.wordShown=wi;const w=G.words[wi];
@@ -572,7 +580,12 @@ function scene(t,scroll,pulse){
   ctx.fillStyle='#3a2f6e';for(let x=-(scroll%40);x<W;x+=40)ctx.fillRect(Math.round(x),GROUND+28,20,4);
   ctx.fillStyle=`rgba(244,201,93,${.08+.12*pulse})`;ctx.fillRect(HITX-16,96,32,GROUND-96);
   ctx.fillStyle=`rgba(244,201,93,${.35+.4*pulse})`;ctx.fillRect(HITX-18-pulse*4,GROUND+2,36+pulse*8,4)}
-function pix(map,cx,bottom,sc,tint,a){ctx.globalAlpha=a;const wd=Math.max(...map.map(r=>r.length)),x0=Math.round(cx-wd*sc/2),y0=Math.round(bottom-map.length*sc);
+const PXC=new Map();
+function pix(map,cx,bottom,sc,tint,a){const key=map.join('/')+sc+(tint||'');let c=PXC.get(key);
+  if(!c){const wd=Math.max(...map.map(r=>r.length));c=document.createElement('canvas');c.width=wd*sc;c.height=map.length*sc;const x=c.getContext('2d');
+    map.forEach((r,j)=>{for(let i=0;i<r.length;i++){const ch=r[i];if(ch==='.')continue;x.fillStyle=tint&&ch!=='k'?tint:FPAL[ch];x.fillRect(i*sc,j*sc,sc,sc)}});PXC.set(key,c)}
+  ctx.globalAlpha=a;ctx.drawImage(c,Math.round(cx-c.width/2),Math.round(bottom-c.height));ctx.globalAlpha=1}
+function pixOld(map,cx,bottom,sc,tint,a){ctx.globalAlpha=a;const wd=Math.max(...map.map(r=>r.length)),x0=Math.round(cx-wd*sc/2),y0=Math.round(bottom-map.length*sc);
   map.forEach((r,j)=>{for(let i=0;i<r.length;i++){const c=r[i];if(c==='.')continue;ctx.fillStyle=tint&&c!=='k'?tint:FPAL[c];ctx.fillRect(x0+i*sc,y0+j*sc,sc,sc)}});ctx.globalAlpha=1}
 function label(x,y,text,bg,a){ctx.globalAlpha=a;ctx.font=F(14);const w=Math.max(30,ctx.measureText(text).width+14);
   ctx.fillStyle='#1a1338';ctx.fillRect(x-w/2-2,y-2,w+4,24);ctx.fillStyle=bg;ctx.fillRect(x-w/2,y,w,20);ctx.fillRect(x-3,y+20,6,4);
@@ -614,23 +627,28 @@ function draw(){requestAnimationFrame(draw);if(!cv.width)return;const s=cv.width
   if(beat<4&&beat>-1){ctx.textAlign='center';ctx.fillStyle='#f6efe2';ctx.font=F(28);ctx.fillText(beat<0?'Ready…':String(4-Math.floor(beat)),W/2,84)}}
 const vtl=$('#vtl'),vx=vtl.getContext('2d');
 const dbp=r=>Math.max(0,Math.min(1,(20*Math.log10(Math.max(r,1e-5))+60)/54));
+const DC={},lvl=$('#lvl'),thrl=$('#thrl'),peak=$('#peak'),dbEl=$('#db'),youV=$('#youV');
+const setT=(el,k,v)=>{if(DC[k]!==v){DC[k]=v;el.textContent=v}},setC=(el,k,v)=>{if(DC[k]!==v){DC[k]=v;el.className=v}},setS=(el,k,p,v)=>{if(DC[k]!==v){DC[k]=v;el.style[p]=v}};
+let vW=0,vH=0;const vro=new ResizeObserver(()=>{vW=vtl.clientWidth;vH=vtl.clientHeight});vro.observe(vtl);
 function drawVoice(t){const on=mic.r>mic.thr;
-  const el=$('#lvl');el.style.width=(dbp(mic.r)*100).toFixed(1)+'%';el.className=on?'on':'';
-  $('#thrl').style.left=(dbp(mic.thr)*100).toFixed(1)+'%';$('#peak').style.left=(dbp(mic.pk)*100).toFixed(1)+'%';
-  const n0=G.notes[Math.min(G.cur,G.N-1)],yv=$('#youV'),fv=mic.fv&&mic.fv.v;
-  $('#db').textContent=on?(chk==='loud'?'Loud enough: jump!':'Loud enough. Checking the sound…'):'Too quiet';
-  yv.textContent=on&&fv&&fv!=='s'?VK[fv]:on&&fv==='s'?'s…':'–';yv.className='yv px'+(on&&fv?(fv===n0.ev||n0.ev==='n'||(fv==='s'&&(n0.ev==='i'||n0.ev==='u'))?' ok':' bad'):'');
-  const dpr=Math.min(devicePixelRatio||1,3),Wd=vtl.clientWidth,Hd=vtl.clientHeight;if(!Wd)return;
+  setS(lvl,'lw','transform','scaleX('+dbp(mic.r).toFixed(3)+')');setC(lvl,'lc',on?'on':'');
+  setS(thrl,'tl','left',(dbp(mic.thr)*100).toFixed(0)+'%');setS(peak,'pk','left',(dbp(mic.pk)*100).toFixed(0)+'%');
+  const n0=G.notes[Math.min(G.cur,G.N-1)],fv=mic.fv&&mic.fv.v;
+  setT(dbEl,'db',on?(chk==='loud'?'Loud enough: jump!':'Loud enough. Checking the sound…'):'Too quiet');
+  setT(youV,'yv',on&&fv&&fv!=='s'?VK[fv]:on&&fv==='s'?'s…':'–');setC(youV,'yc','yv px'+(on&&fv?(fv===n0.ev||n0.ev==='n'||(fv==='s'&&(n0.ev==='i'||n0.ev==='u'))?' ok':' bad'):''));
+  const dpr=Math.min(devicePixelRatio||1,2),Wd=vW,Hd=vH;if(!Wd)return;
   if(vtl.width!==Math.round(Wd*dpr)){vtl.width=Math.round(Wd*dpr);vtl.height=Math.round(Hd*dpr)}
   vx.setTransform(dpr,0,0,dpr,0,0);vx.clearRect(0,0,Wd,Hd);const span=3,x=tt=>Wd-(t-MICLAT-tt)/span*Wd,y=r=>Hd-4-dbp(r)*(Hd-8);
   const b0=Math.ceil((t-span-G.t0)/beatDur),b1=Math.floor((t+.4-G.t0)/beatDur);
-  for(let bb=b0;bb<=b1;bb++){const n=G.notes.find(q=>q.beat===bb),xx=x(bt(bb));vx.fillStyle=n?(n.res==='miss'?'#f08fb5':n.res?'#f4c95d':'#fff6e0'):'#3a2f6e';vx.fillRect(xx-1,0,2,Hd);
-    if(n){vx.font='12px DotGothic16, monospace';vx.textAlign='center';vx.fillStyle=vx.fillStyle;vx.fillText(n.k,xx,12)}}
+  vx.fillStyle='#3a2f6e';for(let bb=b0;bb<=b1;bb++)vx.fillRect(x(bt(bb))-1,0,2,Hd);
+  vx.font='12px DotGothic16, monospace';vx.textAlign='center';
+  for(let k=Math.max(0,G.cur-6);k<G.N;k++){const n=G.notes[k],nt=bt(n.beat);if(nt>t+.4)break;if(nt<t-span)continue;const xx=x(nt);
+    vx.fillStyle=n.res==='miss'?'#f08fb5':n.res?'#f4c95d':'#fff6e0';vx.fillRect(xx-1,0,2,Hd);vx.fillText(n.full?n.k.slice(0,4):n.k,xx,12)}
   if(mic.long.length>1){vx.beginPath();vx.moveTo(x(mic.long[0][0]),Hd);mic.long.forEach(([tt,r])=>vx.lineTo(x(tt),y(r)));vx.lineTo(x(mic.long[mic.long.length-1][0]),Hd);vx.closePath();
     const g=vx.createLinearGradient(0,0,0,Hd);g.addColorStop(0,'#f4c95d');g.addColorStop(1,'#4fc1c6');vx.fillStyle=g;vx.globalAlpha=.85;vx.fill();vx.globalAlpha=1}
   const ty=y(mic.thr);vx.setLineDash([5,4]);vx.strokeStyle='#e8452c';vx.lineWidth=2;vx.beginPath();vx.moveTo(0,ty);vx.lineTo(Wd,ty);vx.stroke();vx.setLineDash([]);
   vx.fillStyle='#ffffff55';vx.fillRect(Wd-2,0,2,Hd)}
-function resize(){const r=cv.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,3);if(!r.width)return;cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.width*H/W*dpr)}
+function resize(){const r=cv.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);if(!r.width)return;cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.width*H/W*dpr)}
 const ro=new ResizeObserver(resize);ro.observe(cv);
 
 /* ---------- phone frame fit ---------- */

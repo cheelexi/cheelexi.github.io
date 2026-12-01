@@ -91,7 +91,8 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:p
 .pad.wrong{opacity:.35}
 .seg.two{grid-template-columns:1fr 1fr}
 .say .you{margin-left:auto;display:flex;align-items:baseline;gap:6px;padding-left:12px;border-left:2px solid var(--line)}
-.say .yv{font-size:34px;min-width:1.2em;text-align:center;color:var(--mute)}.say .yv.ok{color:var(--teal)}.say .yv.bad{color:var(--pink)}
+.say .yv{font-size:34px;min-width:1.2em;text-align:center;color:var(--mute)}
+#vmap{width:64px;height:52px;aspect-ratio:auto;margin:0;border-radius:8px;background:#120d28;image-rendering:auto;align-self:center}.say .yv.ok{color:var(--teal)}.say .yv.bad{color:var(--pink)}
 .tune{display:flex;align-items:center;gap:12px;margin-top:10px}.tune .btn{flex:none;padding:0 18px;min-height:46px;font-size:15px}.tune .note{margin:0}
 .tuner{position:absolute;inset:0;z-index:6;background:#140f2ef2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:40px 28px;text-align:center}
 .tuner .tk{font-size:96px;line-height:1;color:var(--gold)}.tuner .tr{font-size:22px;font-weight:800}
@@ -175,8 +176,9 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:p
     </div>
     <div class="vopts" id="vopts">
      <p class="note" style="margin:10px 0 6px">The character jumps when you say:</p>
-     <div class="seg two" id="chkseg" role="group" aria-label="Check">
-      <button data-k="vowel" aria-pressed="true">The right sound</button>
+     <div class="seg" id="chkseg" role="group" aria-label="Check">
+      <button data-k="relaxed" aria-pressed="true">Right sound (relaxed)</button>
+      <button data-k="strict" aria-pressed="false">Right sound (strict)</button>
       <button data-k="loud" aria-pressed="false">Anything loud</button>
      </div>
      <div class="tune"><button class="btn" id="tune">Tune to my voice</button><span class="note" id="tuneSt"></span></div>
@@ -206,7 +208,7 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:p
    <div class="q"><div class="phase" id="phase"></div><div class="word" id="word" lang="ja"></div><div class="ro" id="wro"></div><div class="gl" id="gl"></div></div>
    <div class="pads" id="pads"></div>
    <div class="vbox" id="vbox" hidden>
-    <div class="say"><span class="lab">Say</span><span class="sk px" id="sayK" lang="ja"></span><span class="sr" id="sayR"></span><span class="you"><span class="lab">You</span><span class="yv px" id="youV" lang="ja">–</span></span></div>
+    <div class="say"><span class="lab">Say</span><span class="sk px" id="sayK" lang="ja"></span><span class="sr" id="sayR"></span><span class="you"><span class="lab">You</span><span class="yv px" id="youV" lang="ja">–</span><canvas id="vmap" aria-label="Vowel map"></canvas></span></div>
     <div class="vpanel">
      <div class="vhead"><span>Your voice</span><span id="db">–</span></div>
      <canvas id="vtl" aria-label="Voice timeline"></canvas>
@@ -364,7 +366,8 @@ $('#vsel').onchange=e=>{const v=jaVoices().find(v=>v.name===e.target.value);if(v
 let G=null;
 const RN=['slow','faster','whole word'];
 function vseq(ms){const q=[];ms.forEach((m,i)=>{const e=expV(ms,i);if(e==='rest'||e==='n')return;if(q[q.length-1]!==e)q.push(e)});return q}
-function isSub(exp,runs){let i=0;for(const r of runs){if(i<exp.length&&(r===exp[i]||(r==='s'&&(exp[i]==='i'||exp[i]==='u'))))i++}return i>=exp.length}
+function isSub(exp,runs,alt){let i=0;for(let k=0;k<runs.length;k++){const r=runs[k];if(i<exp.length&&(r===exp[i]||(alt&&alt[k]===exp[i])||(r==='s'&&(exp[i]==='i'||exp[i]==='u'))))i++}return i>=exp.length}
+function wordOK(n){const e=n.w.vseq;if(isSub(e,n.runs,chk==='relaxed'?n.alt:null))return true;if(chk!=='relaxed'||e.length<3)return false;for(let k=0;k<e.length;k++){const e2=e.filter((_,j)=>j!==k);if(isSub(e2,n.runs,n.alt))return true}return false}
 function build(set){
   const list=set.gen?Array.from({length:5},()=>{const p=Math.random()<.5?pick([3,6,8])*100+R(0,90,10):R(580,1480,10);return[read(p).ka,fmt(p)]}):shuffle(set.words.slice()).slice(0,6);
   let beat=4;const words=[],notes=[],listen={},segs=[];
@@ -416,15 +419,19 @@ function analyze(buf,sr){const ds=Math.max(1,Math.round(sr/16000)),fs=sr/ds,N=Ma
   for(let m=0;m<M;m++){const c=TB.c[m],sn=TB.s[m];let re=0,im=0;for(let j=0;j<=p;j++){re+=a[j]*c[j];im-=a[j]*sn[j]}env[m]=1/(re*re+im*im)}
   const pk=[];for(let m=1;m<M-1;m++)if(env[m]>env[m-1]&&env[m]>=env[m+1])pk.push((m+.5)/M*fmax);
   const at=f=>env[Math.min(M-1,Math.floor(f/fmax*M))];const f1=pk.find(f=>f>=220&&f<=1150);if(!f1)return{zcr};let f2=pk.find(f=>f>f1+200&&f<=3400);if(f2&&f2>1700&&10*Math.log10(at(f2)/at(f1))<-20)f2=undefined;return{f1,f2,zcr}}
+function vowelRank(f1,f2,cal){const sets=cal?[cal]:[VC.m,VC.f],best={};
+  for(const s of sets)for(const v in s){const[c1,c2]=s[v];let d;if(f2)d=.6*(Math.log(f1/c1))**2+1.4*(Math.log(f2/c2))**2;else{if(v==='i'||v==='e')continue;d=(Math.log(f1/c1))**2*1.5+.05}if(best[v]===undefined||d<best[v])best[v]=d}
+  return Object.entries(best).sort((a,b)=>a[1]-b[1])}
 function vowelOf(f1,f2,cal){const sets=cal?[cal]:[VC.m,VC.f];let best=null,bd=1e9;
   for(const s of sets)for(const v in s){const[c1,c2]=s[v];let d;if(f2)d=.6*(Math.log(f1/c1))**2+1.4*(Math.log(f2/c2))**2;else{if(v==='i'||v==='e')continue;d=(Math.log(f1/c1))**2*1.5+.05}if(d<bd){bd=d;best=v}}return best}
 
 
-let chk='vowel',cal=null;try{cal=JSON.parse(localStorage.getItem('yenbeat-cal')||'null')}catch(e){cal=null}
+let chk='relaxed',cal=null;try{const c=localStorage.getItem('yenbeat-chk');if(c==='relaxed'||c==='strict'||c==='loud')chk=c}catch(e){}try{cal=JSON.parse(localStorage.getItem('yenbeat-cal')||'null')}catch(e){cal=null}
 const VK={a:'あ',i:'い',u:'う',e:'え',o:'お',s:'s',n:'ん'};
 function expV(ms,i){const h=toH(ms[i]);if(h==='っ')return'rest';if(h==='ー')return i?expV(ms,i-1):'a';const r=mr(ms[i]);if(r==='n')return'n';return r.slice(-1)}
-function frameVowel(){const A=analyze(mic.buf,ac.sampleRate);if(A.f1)return{v:vowelOf(A.f1,A.f2,cal),f1:A.f1,f2:A.f2};if(A.zcr>3000)return{v:'s'};return{v:null}}
-document.querySelectorAll('#chkseg button').forEach(b=>b.onclick=()=>{chk=b.dataset.k;document.querySelectorAll('#chkseg button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+function frameVowel(){const A=analyze(mic.buf,ac.sampleRate);if(A.f1){const rk=vowelRank(A.f1,A.f2,cal);return{v:rk[0][0],v2:rk[1]&&rk[1][1]<=rk[0][1]*2?rk[1][0]:null,f1:A.f1,f2:A.f2}}if(A.zcr>3000)return{v:'s'};return{v:null}}
+function vmatch(fv,ev){if(!fv||!fv.v)return 0;if(fv.v===ev)return 1;if(chk==='relaxed'&&fv.v2===ev)return 1;if(fv.v==='s'&&(ev==='i'||ev==='u'))return .5;return 0}
+document.querySelectorAll('#chkseg button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.k===chk);b.onclick=()=>{chk=b.dataset.k;try{localStorage.setItem('yenbeat-chk',chk)}catch(e){}document.querySelectorAll('#chkseg button').forEach(x=>x.setAttribute('aria-pressed',x===b))}});
 function tuneLabel(){$('#tuneSt').textContent=cal?'Tuned to your voice ✓':'Not tuned yet. Helps a lot.'}
 const TV=['a','i','u','e','o'];let T=null;
 function tunerTick(){if(!T||!mic)return;const r=micLevel(),el=performance.now()-T.t0;
@@ -433,11 +440,13 @@ function tunerTick(){if(!T||!mic)return;const r=micLevel(),el=performance.now()-
   $('#tP').style.width=Math.min(100,T.got.length/45*100)+'%';
   if(T.got.length>=45||el>6000){if(T.got.length<12){$('#tMsg').textContent='I could not hear that clearly. Say it a little louder and hold it.';T.t0=performance.now();T.got=[];return}
     const md=k=>{const a=T.got.map(g=>g[k]).sort((x,y)=>x-y);return Math.round(a[Math.floor(a.length/2)])};T.res[TV[T.step]]=[md(0),md(1)];T.step++;T.t0=performance.now();T.got=[];
-    if(T.step>=TV.length){cal=T.res;try{localStorage.setItem('yenbeat-cal',JSON.stringify(cal))}catch(e){}clearInterval(T.iv);T=null;$('#tuner').hidden=true;tuneLabel();return}
+    if(T.step>=TV.length){cal=T.res;try{localStorage.setItem('yenbeat-cal',JSON.stringify(cal))}catch(e){}clearInterval(T.iv);const d=T.done;T=null;$('#tuner').hidden=true;tuneLabel();if(d)d();return}
     showTune()}}
 function showTune(){const v=TV[T.step];$('#tK').textContent=VK[v];$('#tR').textContent=`Say "${v}" and hold it`;$('#tMsg').textContent=`Sound ${T.step+1} of 5. Use your normal speaking voice.`;$('#tP').style.width='0'}
-$('#tune').onclick=()=>getMic(()=>{$('#tuner').hidden=false;$('#tK').textContent='…';$('#tR').textContent='Stay quiet for a moment';$('#tMsg').textContent='Measuring the room noise.';T={step:-1,t0:performance.now(),q:[],res:{},got:[]};T.iv=setInterval(tunerTick,10)});
-$('#tCancel').onclick=()=>{if(T){clearInterval(T.iv);T=null}$('#tuner').hidden=true};
+function runTuner(done,first){$('#tuner').hidden=false;$('#tK').textContent='…';$('#tR').textContent=first?"First, let's learn your voice":'Stay quiet for a moment';$('#tMsg').textContent=(first?'This takes about 15 seconds and makes the sound check much more accurate. ':'')+'Stay quiet while I measure the room.';
+  $('#tCancel').textContent=first?'Skip':'Cancel';T={step:-1,t0:performance.now(),q:[],res:{},got:[],done};T.iv=setInterval(tunerTick,10)}
+$('#tune').onclick=()=>getMic(()=>runTuner(null,false));
+$('#tCancel').onclick=()=>{const d=T&&T.done;if(T){clearInterval(T.iv);T=null}$('#tuner').hidden=true;if(d)d()};
 tuneLabel();
 const MICLAT=.07,SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let mic=null,rec=null,recSess=0;const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -465,19 +474,19 @@ function micTick(){if(!G||G.ended||!mic||!G.voice)return;const t=now()-MICLAT,r=
   if(toH(n.k)==='っ'){if(d>=0)resolve(G.cur,'rest',-1);return}
   if(n.full){if(d<-beatDur*.3)return;if(r<=mic.thr)return;n.voiced=true;if(n.firstT==null)n.firstT=t;
     if(chk==='loud'){n.vt+=.01;if(n.vt>=.3)resolve(G.cur,Math.abs(n.firstT-bt(n.beat))<=beatDur*.4?'perfect':'good',-1);return}
-    const v=mic.fv.v;if(v){if(v!=='s')n.heard[v]=(n.heard[v]||0)+1;if(v===n.cand)n.cc++;else{n.cand=v;n.cc=1}if(n.cc===3&&n.runs[n.runs.length-1]!==v)n.runs.push(v)}
-    if(isSub(n.w.vseq,n.runs))resolve(G.cur,Math.abs(n.firstT-bt(n.beat))<=beatDur*.4?'perfect':'good',-1);return}
+    const v=mic.fv.v;if(v){if(v!=='s')n.heard[v]=(n.heard[v]||0)+1;if(v===n.cand)n.cc++;else{n.cand=v;n.cc=1}if(n.cc===(chk==='relaxed'?2:3)&&n.runs[n.runs.length-1]!==v){n.runs.push(v);(n.alt=n.alt||[]).push(mic.fv.v2)}}
+    if(wordOK(n))resolve(G.cur,Math.abs(n.firstT-bt(n.beat))<=beatDur*.4?'perfect':'good',-1);return}
   if(d<-n.win)return;
   const voiced=r>mic.thr;if(!voiced)return;n.voiced=true;
   const fv=mic.fv,ev=n.ev;let sc=0;
-  if(chk==='loud'||ev==='n')sc=1;else if(fv.v===ev)sc=1;else if(fv.v==='s'&&(ev==='i'||ev==='u'))sc=.5;
+  if(chk==='loud'||ev==='n')sc=1;else sc=vmatch(fv,ev);
   if(fv.v&&fv.v!=='s')n.heard[fv.v]=(n.heard[fv.v]||0)+1;
   if(sc>0&&n.firstT==null)n.firstT=t;n.score+=sc;
   if(n.score>=(chk==='loud'?1:3))resolve(G.cur,Math.abs(n.firstT-bt(n.beat))<=.15?'perfect':'good',-1)}
 setInterval(micTick,10);
 function startClick(){
   if(ctlMode!=='voice'){start();return}
-  primeTTS();startRec();getMic(start)}
+  primeTTS();startRec();getMic(()=>{if(!cal)runTuner(start,true);else start()})}
 function getMic(cb){initAudio();if(ac.resume)ac.resume();
   if(mic){cb();return}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){micFail();return}
@@ -540,6 +549,7 @@ function tick(){if(!G||G.ended)return;
       if(!G.recDead||txt){w.ok=said(w,txt);const h=$('#heard'),ht=$('#htxt');if(w.ok){G.score+=200;float('✓ '+w.kana+' +200','#4fc1c6');h.className='heard ok';ht.textContent='✓ '+w.kana}else{h.className='heard';ht.textContent=txt?txt+' (not quite '+w.kana+')':'nothing for '+w.kana}}}
     const n=G.notes[Math.min(G.cur,G.N-1)],sk=$('#sayK');sk.textContent=n.k;sk.classList.toggle('wd',!!n.full);$('#sayR').textContent=n.full?roLine(n.w.ms):mr(n.k).replace(/[()]/g,'')}
   const b=bnow(),wi=curWord(b),w=G.words[wi];
+  if(G.voice){const Rd=roundAt(w,b),tg=b>=Rd.rs-.25&&b<Rd.end-.1?.05:.22;if(G.duck!==tg){G.duck=tg;master.gain.setTargetAtTime(tg,ac.currentTime,.06)}}
   G.said=G.said||{};const sb=Math.floor(b*2);for(const ns of [sb,sb+1]){const L=G.listen[ns];if(!L||G.said[ns])continue;const d=now()-bt(ns/2);if(d>=-vlead&&d<.12){G.said[ns]=1;sayMora(L)}else if(d>=.12)G.said[ns]=1}
   if(wi!==G.wordShown&&b>=w.ls-1)renderWord(wi);
   updateWord(b);renderPads();
@@ -630,12 +640,19 @@ const dbp=r=>Math.max(0,Math.min(1,(20*Math.log10(Math.max(r,1e-5))+60)/54));
 const DC={},lvl=$('#lvl'),thrl=$('#thrl'),peak=$('#peak'),dbEl=$('#db'),youV=$('#youV');
 const setT=(el,k,v)=>{if(DC[k]!==v){DC[k]=v;el.textContent=v}},setC=(el,k,v)=>{if(DC[k]!==v){DC[k]=v;el.className=v}},setS=(el,k,p,v)=>{if(DC[k]!==v){DC[k]=v;el.style[p]=v}};
 let vW=0,vH=0;const vro=new ResizeObserver(()=>{vW=vtl.clientWidth;vH=vtl.clientHeight});vro.observe(vtl);
+const vm=$('#vmap'),vmx=vm.getContext('2d');let vmW=0,vmH=0;const vmro=new ResizeObserver(()=>{vmW=vm.clientWidth;vmH=vm.clientHeight});vmro.observe(vm);
+const VMAVG={a:[825,1375],i:[325,2500],u:[375,1450],e:[515,2100],o:[515,925]};
+function drawVmap(on,ev){if(!vmW)return;const dpr=Math.min(devicePixelRatio||1,2);if(vm.width!==Math.round(vmW*dpr)){vm.width=Math.round(vmW*dpr);vm.height=Math.round(vmH*dpr)}
+  vmx.setTransform(dpr,0,0,dpr,0,0);vmx.clearRect(0,0,vmW,vmH);const px=f2=>4+(Math.log(3200)-Math.log(f2))/(Math.log(3200)-Math.log(650))*(vmW-8),py=f1=>4+(Math.log(f1)-Math.log(240))/(Math.log(1100)-Math.log(240))*(vmH-8);
+  const C=cal||VMAVG;vmx.font='11px DotGothic16, monospace';vmx.textAlign='center';vmx.textBaseline='middle';
+  for(const v in C){vmx.fillStyle=v===ev?'#f4c95d':'#5a4f88';vmx.fillText(VK[v],px(C[v][1]),py(C[v][0]))}
+  const fv=mic.fv;if(on&&fv&&fv.f1&&fv.f2){const ok=vmatch(fv,ev)>=1;vmx.fillStyle=ok?'#4fc1c6':'#f08fb5';vmx.beginPath();vmx.arc(px(fv.f2),py(fv.f1),4,0,7);vmx.fill()}}
 function drawVoice(t){const on=mic.r>mic.thr;
   setS(lvl,'lw','transform','scaleX('+dbp(mic.r).toFixed(3)+')');setC(lvl,'lc',on?'on':'');
   setS(thrl,'tl','left',(dbp(mic.thr)*100).toFixed(0)+'%');setS(peak,'pk','left',(dbp(mic.pk)*100).toFixed(0)+'%');
   const n0=G.notes[Math.min(G.cur,G.N-1)],fv=mic.fv&&mic.fv.v;
   setT(dbEl,'db',on?(chk==='loud'?'Loud enough: jump!':'Loud enough. Checking the sound…'):'Too quiet');
-  setT(youV,'yv',on&&fv&&fv!=='s'?VK[fv]:on&&fv==='s'?'s…':'–');setC(youV,'yc','yv px'+(on&&fv?(fv===n0.ev||n0.ev==='n'||(fv==='s'&&(n0.ev==='i'||n0.ev==='u'))?' ok':' bad'):''));
+  setT(youV,'yv',on&&fv&&fv!=='s'?VK[fv]:on&&fv==='s'?'s…':'–');setC(youV,'yc','yv px'+(on&&fv?(n0.ev==='n'||chk==='loud'||vmatch(mic.fv,n0.ev)>=1?' ok':' bad'):''));drawVmap(on,n0.full?null:n0.ev);
   const dpr=Math.min(devicePixelRatio||1,2),Wd=vW,Hd=vH;if(!Wd)return;
   if(vtl.width!==Math.round(Wd*dpr)){vtl.width=Math.round(Wd*dpr);vtl.height=Math.round(Hd*dpr)}
   vx.setTransform(dpr,0,0,dpr,0,0);vx.clearRect(0,0,Wd,Hd);const span=3,x=tt=>Wd-(t-MICLAT-tt)/span*Wd,y=r=>Hd-4-dbp(r)*(Hd-8);

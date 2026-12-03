@@ -383,7 +383,7 @@ function iconFor(kana,gloss,si){if(FOODK[kana])return FOOD[FOODK[kana]];if(si===
   const col=v>=10000?'T':v>=5000?'P':'B';return NOTE.map(r=>r.replace(/N/g,col))}
 /* ---------- word sets ---------- */
 const SETS=[
-  {name:'Yakitori stall',jp:'やきとり',bpm:72,words:[['もも','chicken thigh','Momo'],['ねぎま','chicken and green onion','Negima'],['コーン','corn','Kōn'],['しいたけ','shiitake mushroom','Shiitake']]}
+  {name:'Yakitori stall',jp:'やきとり',bpm:72,words:[['ももにく','chicken thigh meat','Momoniku'],['ねぎま','chicken and green onion','Negima'],['コーン','corn','Kōn'],['しいたけ','shiitake mushroom','Shiitake']]}
 ];
 function renderStages(){const s=SETS[0];$('#stages').innerHTML=s.words.map(([k,g,r])=>`<div class="dish"><img src="${IMGSRC[k]}" alt=""><div><b lang="ja">${k}</b><span>${r}</span><span>${g}</span></div></div>`).join('');
   const b=best['set-0'];$('#bestline').textContent=b?`Your best: ${Math.round(b.acc*100)}% on the beat · ${b.score} points`:'For each skewer: listen, then say it three times, getting faster.'}
@@ -486,7 +486,7 @@ const MICLAT=.07,SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let mic=null,rec=null,recSess=0;const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 let srOn=!IOS;try{const v=localStorage.getItem('yenbeat2-sr');if(v!==null)srOn=v==='1'}catch(e){}
 $('#oSr').checked=srOn;$('#oSr').onchange=e=>{srOn=e.target.checked;try{localStorage.setItem('yenbeat2-sr',srOn?'1':'0')}catch(x){}};
-const ACC={もも:['桃','モモ','腿'],ねぎま:['ネギマ','葱鮪','ねぎ間'],コーン:['こーん','コン'],しいたけ:['椎茸','シイタケ'],やきとり:['焼き鳥','焼鳥'],たこやき:['たこ焼き','たこ焼','蛸焼き'],すし:['寿司','鮨','鮓'],おにぎり:['お握り','御握り'],ぎょうざ:['餃子','ぎょーざ'],てんぷら:['天ぷら','天麩羅','天婦羅'],からあげ:['唐揚げ','から揚げ','唐揚'],いくら:['幾ら'],これ:['此れ'],ください:['下さい'],おかいけい:['お会計','御会計'],ふくろ:['袋'],すみません:['済みません','すいません'],ラーメン:['らあめん']};
+const ACC={ももにく:['もも肉','腿肉','モモ肉','もも'],ねぎま:['ネギマ','葱鮪','ねぎ間'],コーン:['こーん','コン'],しいたけ:['椎茸','シイタケ'],やきとり:['焼き鳥','焼鳥'],たこやき:['たこ焼き','たこ焼','蛸焼き'],すし:['寿司','鮨','鮓'],おにぎり:['お握り','御握り'],ぎょうざ:['餃子','ぎょーざ'],てんぷら:['天ぷら','天麩羅','天婦羅'],からあげ:['唐揚げ','から揚げ','唐揚'],いくら:['幾ら'],これ:['此れ'],ください:['下さい'],おかいけい:['お会計','御会計'],ふくろ:['袋'],すみません:['済みません','すいません'],ラーメン:['らあめん']};
 const norm=s=>toH(String(s).replace(/[\s、。,.!?！？「」]/g,''));
 function said(w,txt){const t=norm(txt);if(!t)return false;if([w.kana,...(ACC[w.kana]||[])].some(a=>t.includes(norm(a))))return true;
   const v=String(w.gloss).startsWith('¥')?+w.gloss.replace(/[^0-9]/g,''):0;return !!v&&t.replace(/[,，]/g,'').includes(String(v))}
@@ -602,7 +602,7 @@ addEventListener('keydown',e=>{if(e.repeat)return;const k=e.key.toLowerCase();
   else if(k==='enter'&&!$('#menu').hidden&&!e.target.closest('button'))startClick()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&!G.ended)toMenu()});
 /* ---------- drawing ---------- */
-const IMGSRC={'もも':'img/momo.png','ねぎま':'img/negima.png','コーン':'img/kon.png','しいたけ':'img/shiitake.png'};
+const IMGSRC={'ももにく':'img/momo.png','ねぎま':'img/negima.png','コーン':'img/kon.png','しいたけ':'img/shiitake.png'};
 function loadImg(src){const i=new Image();i.decoding='async';i.src=src;return i}
 const SCENE=loadImg('img/scene.png'),TANUKI=loadImg('img/tanuki.png'),IMGS={};for(const k in IMGSRC)IMGS[k]=loadImg(IMGSRC[k]);
 const ready=im=>im&&im.complete&&im.naturalWidth>0;

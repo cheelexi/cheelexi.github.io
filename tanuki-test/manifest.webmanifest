@@ -1,6 +1,6 @@
 {
-  "name": "Yen Beat 2 円ビート",
-  "short_name": "Yen Beat 2",
+  "name": "Tanuki Test たぬき",
+  "short_name": "Tanuki Test",
   "description": "Say Japanese words and prices on the beat.",
   "start_url": "./",
   "scope": "./",

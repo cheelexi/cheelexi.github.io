@@ -1,7 +1,7 @@
 // Yen Beat offline support: the game page is fetched fresh when online
 // (so updates arrive) and served from the cache when offline.
-const CACHE = 'tanuki-v1';
-const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'tanuki-v2';
+const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './img/scene.png', './img/tanuki.png', './img/momo.png', './img/negima.png', './img/kon.png', './img/shiitake.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
 });

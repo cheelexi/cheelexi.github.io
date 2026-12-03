@@ -1,13 +1,13 @@
 {
   "name": "Tanuki Test たぬき",
   "short_name": "Tanuki Test",
-  "description": "Say Japanese words and prices on the beat.",
+  "description": "A tanuki learns yakitori words on the beat.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#140f2e",
-  "theme_color": "#140f2e",
+  "background_color": "#fffef4",
+  "theme_color": "#fffef4",
   "lang": "en",
   "icons": [
     {

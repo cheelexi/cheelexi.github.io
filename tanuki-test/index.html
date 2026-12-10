@@ -321,7 +321,7 @@ function speak(t){if(!voiceOn||!jaVoice)return;try{speechSynthesis.cancel();cons
 /* ---------- chiptune audio ---------- */
 let ac=null,master,musicBus,sfxBus,bus=null,noiseBuf,beatDur=.6,leadPat=[];
 /* Music volume: 1 = original level. Raise for louder music, lower for quieter. */
-const MUSIC_VOL=1.8,MUSIC_VOL_VOICE=1.25;
+const MUSIC_VOL=1.8,MUSIC_VOL_VOICE=2.2;
 function initAudio(){if(ac)return;const AC=window.AudioContext||window.webkitAudioContext;ac=new AC();master=ac.createGain();master.gain.value=.45;
   const lim=ac.createDynamicsCompressor();lim.threshold.value=-4;lim.knee.value=2;lim.ratio.value=16;lim.attack.value=.003;lim.release.value=.12;master.connect(lim).connect(ac.destination);
   musicBus=ac.createGain();musicBus.gain.value=MUSIC_VOL;musicBus.connect(master);
@@ -553,7 +553,7 @@ function micFail(){stopRec();const n=$('#micnote');n.textContent="The microphone
 function primeTTS(){try{if(jaVoice){const u=new SpeechSynthesisUtterance('あ');u.volume=0;u.voice=jaVoice;speechSynthesis.speak(u)}}catch(e){}}
 function start(){initAudio();if(ac.resume)ac.resume();primeTTS();const set=SETS[stageI];beatDur=60/set.bpm;makeLead(stageI+3);
   G={set,...build(set),t0:ac.currentTime+.35,lat:(ac.outputLatency||ac.baseLatency||0)+dly/1000,cur:0,padKey:'',wordShown:-1,score:0,combo:0,maxCombo:0,per:0,good:0,miss:0,step:0,jumpT:-9,missT:-9,fx:[],parts:[],ended:false};
-  G.N=G.notes.length;G.voice=ctlMode==='voice'&&!!mic;G.cal=[];G.rr={};if(mic){mic.hist=[];mic.long=[]}master.gain.value=G.voice?.22:.45;musicBus.gain.value=G.voice?MUSIC_VOL_VOICE:MUSIC_VOL;sfxBus.gain.value=G.voice?.35:.45;$('#pads').hidden=G.voice;$('#vbox').hidden=!G.voice;$('#heard').className='heard';$('#htxt').textContent=G.voice&&!rec?(srOn?'(word check off: no speech recognition here)':'(whole-word speech check is off)'):'…';G.live=null;G.nextStep=G.t0;G.endT=bt(G.endBeat);
+  G.N=G.notes.length;G.voice=ctlMode==='voice'&&!!mic;G.cal=[];G.rr={};if(mic){mic.hist=[];mic.long=[]}master.gain.value=G.voice?.22:.45;musicBus.gain.value=G.voice?MUSIC_VOL_VOICE:MUSIC_VOL;sfxBus.gain.value=G.voice?.5:.45;$('#pads').hidden=G.voice;$('#vbox').hidden=!G.voice;$('#heard').className='heard';$('#htxt').textContent=G.voice&&!rec?(srOn?'(word check off: no speech recognition here)':'(whole-word speech check is off)'):'…';G.live=null;G.nextStep=G.t0;G.endT=bt(G.endBeat);
   showPanel('play');renderWord(0);renderPads()}
 function curWord(b){const ws=G.words;for(let i=0;i<ws.length;i++)if(b<ws[i].end)return i;return ws.length-1}
 function renderWord(wi){G.wordShown=wi;const w=G.words[wi];$('#word').style.fontSize='';
@@ -609,7 +609,7 @@ function tick(){if(!G||G.ended)return;
     setT($('#sayE'),'se',n.full?`The whole word: ${n.w.gloss}`:`Sound ${n.i+1} of ${n.w.ms.length} in ${n.w.roman}`)}
   setS($('#prog'),'pg','transform','scaleX('+(G.cur/G.N).toFixed(3)+')');setT($('#score'),'sc',String(G.score));
   const b=bnow(),wi=curWord(b),w=G.words[wi];
-  if(G.voice){const Rd=roundAt(w,b),tg=b>=Rd.rs-.25&&b<Rd.end-.1?.05:.22;if(G.duck!==tg){G.duck=tg;master.gain.setTargetAtTime(tg,ac.currentTime,.06)}}
+  if(G.voice){const Rd=roundAt(w,b),tg=b>=Rd.rs-.25&&b<Rd.end-.1?.1:.22;if(G.duck!==tg){G.duck=tg;master.gain.setTargetAtTime(tg,ac.currentTime,.06)}}
   G.lj=G.lj||0;while(G.lj<G.listen.length){const L=G.listen[G.lj],d=now()-bt(L.b);if(d<-vlead)break;G.lj++;if(d<.12)sayMora(L)}
   if(wi!==G.wordShown&&b>=w.ls-1)renderWord(wi);
   updateWord(b);renderPads();
